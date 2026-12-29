@@ -27,8 +27,10 @@
 #include "ScriptMgr.h"
 #include "AreaTrigger.h"
 #include "AreaTriggerAI.h"
+#include "DB2Stores.h"
 #include "Player.h"
 #include "RestMgr.h"
+#include "SpellScript.h"
 
 enum CozySleepingBag
 {
@@ -104,7 +106,33 @@ private:
     bool _ownerOnBag = false;
 };
 
+// 429961 - Unroll Bag
+// The bag cannot be placed where the player is already in a rested area, like cities and inns (player reports). The capitals are
+// checked on their own too: an enemy capital gives no resting state.
+class classic_spell_unroll_bag : public SpellScript
+{
+    SpellCastResult CheckCast()
+    {
+        Player* player = GetCaster()->ToPlayer();
+        if (!player)
+            return SPELL_CAST_OK;
+
+        AreaTableEntry const* zone = sAreaTableStore.LookupEntry(player->GetZoneId());
+        bool const isInCapital = zone && zone->GetFlags().HasFlag(AreaFlags::LinkedChat);
+        if (isInCapital || player->HasPlayerFlag(PLAYER_FLAGS_RESTING))
+            return SPELL_FAILED_NOT_HERE;
+
+        return SPELL_CAST_OK;
+    }
+
+    void Register() override
+    {
+        OnCheckCast += SpellCheckCastFn(classic_spell_unroll_bag::CheckCast);
+    }
+};
+
 void AddSC_classic_cozy_sleeping_bag()
 {
+    RegisterSpellScript(classic_spell_unroll_bag);
     RegisterAreaTriggerAI(classic_at_cozy_sleeping_bag);
 }
