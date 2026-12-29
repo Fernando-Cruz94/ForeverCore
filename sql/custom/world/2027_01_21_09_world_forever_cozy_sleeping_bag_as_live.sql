@@ -7,7 +7,7 @@
 -- The bag creature 214589 is uninteractible and immune to players and creatures on live (unit flags 0x02000300), so its name does
 -- not show and it cannot be selected.
 -- The bag cannot be placed in capitals, inns and other rested areas (script classic_spell_unroll_bag). Source for this rule: player
--- comment on Wowhead (item 211527) and the Warcraft Tavern guide for WoW Forever. It is not in the sniff.
+-- reports and a public guide. It is not in the sniff.
 -- Source: own sniff of the live realm, build 71619 (SMSG_UPDATE_OBJECT, SMSG_SPELL_GO, SMSG_AURA_UPDATE).
 -- Safe to run again.
 DELETE FROM `areatrigger_template` WHERE (`Id` = 30821 AND `IsCustom` = 1) OR (`Id` = 34297 AND `IsCustom` = 0);

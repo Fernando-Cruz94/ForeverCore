@@ -23,6 +23,7 @@
 //   - the owner is in a resting state from entering the bag until leaving it.
 // The bag's 1.5 yards are measured to the middle of the player: on live a player standing 1.55 yards away does not rest. The area
 // trigger's own search adds the player's combat reach (another 1.5 yards), so the distance is checked here.
+// The area trigger, the bag creature's flags and the script names are in World 2027_01_21_09.
 
 #include "ScriptMgr.h"
 #include "AreaTrigger.h"
