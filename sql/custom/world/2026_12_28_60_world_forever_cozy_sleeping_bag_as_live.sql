@@ -1,0 +1,17 @@
+-- Cozy Sleeping Bag 211527 (Unroll Bag 429961): the bag's rested area as on the live realm. World 2026_11_11_93 made it without a
+-- capture, as a 3 yard area that only adds Well-Rested Tracking Aura 429960 on entry. Moving takes that aura off and nothing puts
+-- it back, so walking into the bag gives no bonus. The aura is also added without a cast, so its visual never plays, the
+-- player does not lie down, gets no Resting 1331671 and is not in a rested area.
+-- Live: area trigger 34297 (create properties 30821), a sphere of 1.5 yards. Its owner gets the resting state from entering
+-- it until leaving it. The auras and lying down are in the script classic_at_cozy_sleeping_bag.
+-- Source: own sniff of the live realm, build 71619 (SMSG_UPDATE_OBJECT, SMSG_SPELL_GO, SMSG_AURA_UPDATE).
+-- Safe to run again.
+DELETE FROM `areatrigger_template` WHERE (`Id` = 30821 AND `IsCustom` = 1) OR (`Id` = 34297 AND `IsCustom` = 0);
+INSERT INTO `areatrigger_template` (`Id`, `IsCustom`, `Flags`, `ActionSetId`, `ActionSetFlags`, `VerifiedBuild`) VALUES
+(34297, 0, 0, 0, 0, 71619);
+-- 3 = tavern (resting state while inside), 5 = the caster only
+DELETE FROM `areatrigger_template_actions` WHERE (`AreaTriggerId` = 30821 AND `IsCustom` = 1) OR (`AreaTriggerId` = 34297 AND `IsCustom` = 0);
+INSERT INTO `areatrigger_template_actions` (`AreaTriggerId`, `IsCustom`, `ActionType`, `ActionParam`, `TargetType`) VALUES
+(34297, 0, 3, 0, 5);
+UPDATE `areatrigger_create_properties` SET `AreaTriggerId` = 34297, `IsAreatriggerCustom` = 0, `ShapeData0` = 1.5, `ShapeData1` = 1.5,
+`ScriptName` = 'classic_at_cozy_sleeping_bag', `VerifiedBuild` = 71619 WHERE `Id` = 30821 AND `IsCustom` = 0;
