@@ -71,6 +71,10 @@ struct classic_at_cozy_sleeping_bag : AreaTriggerAI
         // the tracking aura ends on movement, damage, mounting and combat: Resting ends with it
         owner->RemoveAurasDueToSpell(SPELL_COZY_BAG_RESTING);
 
+        // the core stands a player up on a direct hit only: a miss or periodic damage would leave them lying in combat
+        if (owner->IsInCombat() && owner->GetStandState() == UNIT_STAND_STATE_SLEEP)
+            owner->SetStandState(UNIT_STAND_STATE_STAND);
+
         if (!owner->IsAlive() || owner->isMoving() || owner->IsInCombat() || owner->IsMounted())
             return;
 
