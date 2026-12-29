@@ -16,22 +16,27 @@
  */
 
 // Cozy Sleeping Bag 211527 (Unroll Bag 429961), as in a capture of the live realm (client 1.60.1.71619):
-//   - while its owner stands still inside the bag's area they cast Well-Rested Tracking Aura 429960 (a stack of Well-Rested every
-//     minute, and its visual) and Resting 1331671 on themselves, and lie down;
-//   - moving takes both auras off. Stopping again inside the bag puts them back, without having to leave it first;
-//   - leaving the bag takes both off. Well-Rested itself stays.
-// The resting state is the tavern action of the area trigger (world SQL 2026_12_28_60).
+//   - while its owner stands still on the bag they cast Well-Rested Tracking Aura 429960 (a stack of Well-Rested every minute, and
+//     its visual) and Resting 1331671 on themselves, and lie down;
+//   - moving takes both auras off. Stopping again on the bag puts them back, without having to leave it first;
+//   - leaving the bag takes both off. Well-Rested itself stays;
+//   - the owner is in a resting state from entering the bag until leaving it.
+// The bag's 1.5 yards are measured to the middle of the player: on live a player standing 1.55 yards away does not rest. The area
+// trigger's own search adds the player's combat reach (another 1.5 yards), so the distance is checked here.
 
 #include "ScriptMgr.h"
 #include "AreaTrigger.h"
 #include "AreaTriggerAI.h"
 #include "Player.h"
+#include "RestMgr.h"
 
 enum CozySleepingBag
 {
     SPELL_WELL_RESTED_TRACKING_AURA = 429960,
     SPELL_COZY_BAG_RESTING          = 1331671
 };
+
+static constexpr float CozySleepingBagRadius = 1.5f;
 
 // 30821 (area trigger 34297)
 struct classic_at_cozy_sleeping_bag : AreaTriggerAI
@@ -42,7 +47,23 @@ struct classic_at_cozy_sleeping_bag : AreaTriggerAI
     {
         Unit* caster = at->GetCaster();
         Player* owner = caster ? caster->ToPlayer() : nullptr;
-        if (!owner || !at->GetInsideUnits().contains(owner->GetGUID()) || owner->HasAura(SPELL_WELL_RESTED_TRACKING_AURA))
+        if (!owner)
+            return;
+
+        if (!at->GetInsideUnits().contains(owner->GetGUID()) || owner->GetExactDist(at) > CozySleepingBagRadius)
+        {
+            LeaveBag(owner);
+            return;
+        }
+
+        if (!_ownerOnBag)
+        {
+            _ownerOnBag = true;
+            owner->GetRestMgr().SetInnTrigger(InnAreaTrigger{ .IsDBC = false });
+            owner->GetRestMgr().SetRestFlag(REST_FLAG_IN_TAVERN);
+        }
+
+        if (owner->HasAura(SPELL_WELL_RESTED_TRACKING_AURA))
             return;
 
         // the tracking aura ends on movement, damage, mounting and combat: Resting ends with it
@@ -56,17 +77,31 @@ struct classic_at_cozy_sleeping_bag : AreaTriggerAI
         owner->SetStandState(UNIT_STAND_STATE_SLEEP);
     }
 
+    // also called when the bag expires
     void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
     {
-        if (unit->GetGUID() != at->GetCasterGuid())
+        if (unit->GetGUID() == at->GetCasterGuid())
+            if (Player* owner = unit->ToPlayer())
+                LeaveBag(owner);
+    }
+
+private:
+    void LeaveBag(Player* owner)
+    {
+        if (!_ownerOnBag)
             return;
 
-        unit->RemoveAurasDueToSpell(SPELL_WELL_RESTED_TRACKING_AURA);
-        unit->RemoveAurasDueToSpell(SPELL_COZY_BAG_RESTING);
+        _ownerOnBag = false;
+        owner->GetRestMgr().SetInnTrigger(std::nullopt);
+        owner->GetRestMgr().RemoveRestFlag(REST_FLAG_IN_TAVERN);
+        owner->RemoveAurasDueToSpell(SPELL_WELL_RESTED_TRACKING_AURA);
+        owner->RemoveAurasDueToSpell(SPELL_COZY_BAG_RESTING);
 
-        if (unit->GetStandState() == UNIT_STAND_STATE_SLEEP)
-            unit->SetStandState(UNIT_STAND_STATE_STAND);
+        if (owner->GetStandState() == UNIT_STAND_STATE_SLEEP)
+            owner->SetStandState(UNIT_STAND_STATE_STAND);
     }
+
+    bool _ownerOnBag = false;
 };
 
 void AddSC_classic_cozy_sleeping_bag()
