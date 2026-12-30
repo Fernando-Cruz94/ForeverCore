@@ -30,3 +30,13 @@ INSERT INTO `quest_poi_points` (`QuestID`, `Idx1`, `Idx2`, `X`, `Y`, `Z`, `Verif
 (92959, 0, 0, 4351, -2780, 1103, 71619),
 (92959, 1, 0, 4591, -3120, 995, 71619),
 (92959, 2, 0, 4351, -2780, 1103, 71619);
+
+-- His corpse could not be clicked to plant the seed, so the quest could not be finished. The click is hidden on hostile creatures
+-- without this flag (0x100 = interact while hostile). On live his unit flags get the same flag (0x4000) when he dies.
+UPDATE `creature_template_difficulty` SET `StaticFlags5`=`StaticFlags5`|0x100 WHERE `Entry`=248709 AND `DifficultyID`=0;
+-- One seed per player: on live the click is gone once the seed is planted (48 = objective 475157 is at 0).
+DELETE FROM `conditions` WHERE `SourceTypeOrReferenceId`=18 AND `SourceGroup`=248709 AND `SourceEntry`=1246989 AND `ConditionTypeOrReference`=48;
+INSERT INTO `conditions` (`SourceTypeOrReferenceId`, `SourceGroup`, `SourceEntry`, `SourceId`, `ElseGroup`, `ConditionTypeOrReference`,
+    `ConditionTarget`, `ConditionValue1`, `ConditionValue2`, `ConditionValue3`, `NegativeCondition`, `ErrorType`, `ErrorTextId`,
+    `ScriptName`, `Comment`) VALUES
+(18, 248709, 1246989, 0, 0, 48, 0, 475157, 0, 0, 0, 0, 0, '', 'Sunderbark - Planting Seed click only while the seed is not planted');
