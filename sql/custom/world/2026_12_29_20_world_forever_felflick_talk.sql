@@ -50,3 +50,14 @@ INSERT INTO `conditions` (`SourceTypeOrReferenceId`, `SourceGroup`, `SourceEntry
 (14, 43124, 10043124, 0, 0, 47, 0, 96322, 1, 0, 0, 0, 0, '', 'Felflick - main talk while A Revenge Now Bitter (96322) is not taken'),
 (15, 43124, 0, 0, 0, 8, 0, 95319, 0, 0, 0, 0, 0, '', 'Felflick - houses question after Crystalline Collection (95319)'),
 (14, 90263757, 90263757, 0, 0, 47, 0, 96322, 66, 0, 0, 0, 0, '', 'Felflick - greeting once 96322 is complete or rewarded');
+
+-- Live shows his quests again when the player goes back to the first page. The core opens a menu from an option without the quests, so
+-- SmartAI opens it with them. The scripts of his key menu use ids 0 to 2.
+UPDATE `creature_template` SET `AIName`='SmartAI' WHERE `entry`=263757;
+DELETE FROM `smart_scripts` WHERE `entryorguid`=263757 AND `source_type`=0 AND `id` BETWEEN 3 AND 6;
+INSERT INTO `smart_scripts` (`entryorguid`, `source_type`, `id`, `link`, `event_type`, `event_phase_mask`, `event_chance`, `event_flags`,
+    `event_param1`, `event_param2`, `action_type`, `action_param1`, `action_param2`, `target_type`, `comment`) VALUES
+(263757, 0, 3, 0, 62, 0, 100, 0, 43120, 0, 98, 43124, 0, 7, 'Felflick - On Gossip Option 0 of Menu 43120 - Send Gossip Menu 43124 with Quests'),
+(263757, 0, 4, 0, 62, 0, 100, 0, 43121, 0, 98, 43124, 0, 7, 'Felflick - On Gossip Option 0 of Menu 43121 - Send Gossip Menu 43124 with Quests'),
+(263757, 0, 5, 0, 62, 0, 100, 0, 43122, 0, 98, 43124, 0, 7, 'Felflick - On Gossip Option 0 of Menu 43122 - Send Gossip Menu 43124 with Quests'),
+(263757, 0, 6, 0, 62, 0, 100, 0, 43123, 0, 98, 43124, 0, 7, 'Felflick - On Gossip Option 0 of Menu 43123 - Send Gossip Menu 43124 with Quests');
