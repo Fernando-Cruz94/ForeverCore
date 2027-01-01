@@ -878,9 +878,11 @@ class classic_spell_warr_victory_rush : public SpellScript
     }
 };
 
-// 1310222 - Spearing Strike (70532): "A brutal attack that deals $s2% weapon damage. Deals an additional ${$s2*$s3}% weapon damage against
-// Giants, Dragonkin, and mounted targets. Mounted targets are dismounted." Effect 2 is the multiplier as a dummy: against those targets the
-// weapon damage is $s2 x (1 + $s3) percent, and a mounted target is dismounted by the hit.
+// 1310222 - Spearing Strike (1.60.1.71619): "A brutal attack that generates ${$s4/10} Rage and deals $s2% weapon damage. Deals an additional
+// ${$s2*$s3}% weapon damage against Giants, Dragonkin, mounted targets, and targets with an active Physical damage Absorb effect. Mounted
+// targets are dismounted." Effect 2 is the multiplier as a dummy: against those targets the weapon damage is $s2 x (1 + $s3) percent, and a
+// mounted target is dismounted by the hit. The absorb case is the live hotfix of 15 December 2026, "e.g. Ice Barrier, Mana Shield, Power
+// Word: Shield, and Templar's Bulwark": a school absorb or a mana shield, whose schools include Physical.
 class classic_spell_warr_spearing_strike : public SpellScript
 {
     bool Validate(SpellInfo const* spellInfo) override
@@ -888,10 +890,20 @@ class classic_spell_warr_spearing_strike : public SpellScript
         return ValidateSpellEffect({ { spellInfo->Id, EFFECT_2 } });
     }
 
+    static bool HasPhysicalAbsorb(Unit const* victim)
+    {
+        for (AuraType absorbType : { SPELL_AURA_SCHOOL_ABSORB, SPELL_AURA_MANA_SHIELD })
+            for (AuraEffect const* absorb : victim->GetAuraEffectsByType(absorbType))
+                if ((absorb->GetMiscValue() & SPELL_SCHOOL_MASK_NORMAL) && absorb->GetAmount() > 0)
+                    return true;
+        return false;
+    }
+
     static bool IsSpearingTarget(Unit const* victim)
     {
         uint32 const creatureType = victim->GetCreatureType();
-        return creatureType == CREATURE_TYPE_GIANT || creatureType == CREATURE_TYPE_DRAGONKIN || victim->IsMounted();
+        return creatureType == CREATURE_TYPE_GIANT || creatureType == CREATURE_TYPE_DRAGONKIN || victim->IsMounted()
+            || HasPhysicalAbsorb(victim);
     }
 
     void CalculateDamage(SpellEffectInfo const& /*spellEffectInfo*/, Unit* victim, int32& /*damage*/, int32& /*flatMod*/, float& pctMod) const
