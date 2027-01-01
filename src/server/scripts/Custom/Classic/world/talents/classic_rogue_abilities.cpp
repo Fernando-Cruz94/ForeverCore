@@ -447,26 +447,17 @@ class classic_spell_rog_instant_poison_attack_power : public SpellScript
     }
 };
 
-// 2818, 2819, 11353, 11354, 25349 - Deadly Poison: Forever adds 0.9% of the rogue's melee attack power over the whole poison, split evenly
-// over its ticks, for every stack (wowsims/forever, MIT, docs/evidence EV-0086, sim/rogue/poisons.go). The amount is read again when a
-// stack is added, so it follows the rogue's attack power then, like the sim (dots do not snapshot, R-0006).
+// 2818, 2819, 11353, 11354, 25349 - Deadly Poison: Forever adds a share of the rogue's melee attack power to every tick, for every stack. Live
+// logs read 0.89% a tick and stack, raised by the same third as the base damage in the hotfix of 7 December 2026 (wowsims/forever, MIT,
+// docs/evidence EV-0086, sim/rogue/poisons.go). The amount is read again when a stack is added, so it follows the rogue's attack power then.
 class classic_spell_rog_deadly_poison_attack_power : public AuraScript
 {
-    static constexpr float DEADLY_POISON_AP_COEFFICIENT = 0.009f * 1.35f;     // Deadly Poison damage +35%, 7 Dec 2026 hotfixes
+    static constexpr float DEADLY_POISON_AP_COEFFICIENT = 0.0089f * 4.0f / 3.0f;
 
-    void CalcAmount(AuraEffect const* aurEff, SpellEffectValue& amount, bool& /*canBeRecalculated*/)
+    void CalcAmount(AuraEffect const* /*aurEff*/, SpellEffectValue& amount, bool& /*canBeRecalculated*/)
     {
-        Unit* rogue = GetCaster();
-        int32 period = aurEff->GetPeriod();
-        int32 duration = GetSpellInfo()->GetDuration();
-        if (!rogue || period <= 0 || duration <= 0)
-            return;
-
-        float ticks = float(duration / period);
-        if (ticks <= 0.0f)
-            return;
-
-        amount += rogue->GetTotalAttackPowerValue(BASE_ATTACK) * DEADLY_POISON_AP_COEFFICIENT / ticks;
+        if (Unit* rogue = GetCaster())
+            amount += rogue->GetTotalAttackPowerValue(BASE_ATTACK) * DEADLY_POISON_AP_COEFFICIENT;
     }
 
     void Register() override
