@@ -167,34 +167,41 @@ class classic_spell_rog_relentless_strikes : public AuraScript
         if (!procSpell || eventInfo.GetActionTarget() == GetTarget())
             return false;
 
-        int32 points = procSpell->GetPowerTypeCostAmount(POWER_COMBO_POINTS).value_or(0);
-        if (points <= 0)
-            return false;
-
-        int32 chancePerPoint = VANILLA_CHANCE_PER_COMBO_POINT;
-        if (AuraEffect const* talent = GetEffect(EFFECT_0))
-            if (talent->GetAmountAsInt() > 0)
-                chancePerPoint = talent->GetAmountAsInt();
-
-        return roll_chance(points * chancePerPoint);
+        return Roll(GetEffect(EFFECT_0), procSpell);
     }
 
     void HandleProc(ProcEventInfo& /*eventInfo*/)
     {
         PreventDefaultAction();
-
-        SpellInfo const* effect = sSpellMgr->GetSpellInfo(SPELL_ROGUE_RELENTLESS_STRIKES_EFFECT, DIFFICULTY_NONE);
-        if (effect && !effect->GetEffects().empty())
-        {
-            Unit* rogue = GetTarget();
-            rogue->EnergizeBySpell(rogue, effect, effect->GetEffect(EFFECT_0).CalcValueAsInt(rogue), POWER_ENERGY);
-        }
+        RestoreEnergy(GetTarget());
     }
 
     void Register() override
     {
         DoCheckProc += AuraCheckProcFn(classic_spell_rog_relentless_strikes::CheckProc);
         OnProc += AuraProcFn(classic_spell_rog_relentless_strikes::HandleProc);
+    }
+
+public:
+    // Also for Slice and Dice, which the proc does not hear (classic_spell_rog_slice_and_dice_ruthlessness)
+    static bool Roll(AuraEffect const* talent, Spell const* finisher)
+    {
+        int32 const points = finisher->GetPowerTypeCostAmount(POWER_COMBO_POINTS).value_or(0);
+        if (points <= 0)
+            return false;
+
+        int32 chancePerPoint = VANILLA_CHANCE_PER_COMBO_POINT;
+        if (talent && talent->GetAmountAsInt() > 0)
+            chancePerPoint = talent->GetAmountAsInt();
+
+        return roll_chance(points * chancePerPoint);
+    }
+
+    static void RestoreEnergy(Unit* rogue)
+    {
+        SpellInfo const* effect = sSpellMgr->GetSpellInfo(SPELL_ROGUE_RELENTLESS_STRIKES_EFFECT, DIFFICULTY_NONE);
+        if (effect && !effect->GetEffects().empty())
+            rogue->EnergizeBySpell(rogue, effect, effect->GetEffect(EFFECT_0).CalcValueAsInt(rogue), POWER_ENERGY);
     }
 };
 
@@ -242,7 +249,9 @@ class classic_spell_rog_ruthlessness : public AuraScript
     }
 };
 
-// 5171, 6774 - Slice and Dice with 14156 Ruthlessness: Slice and Dice is a finisher but no melee ability (it deals no damage), so the
+// 5171, 6774 - Slice and Dice with 14156 Ruthlessness and 14179 Relentless Strikes ("Your finishing moves have a $m1% chance per Combo Point
+// to restore $14181s1 Energy"): Slice and Dice is a finisher but no melee ability (it deals no damage), so neither talent's row (melee
+// abilities) hears it and both are rolled here after the cast. Ruthlessness: the
 // Ruthlessness row (melee abilities, finish phase) never heard it and it never rolled for the combo point. After the cast (its combo points
 // are spent in the finish phase before this), the talent's chance adds the point to the rogue's target (wowsims/forever, MIT,
 // sim/rogue/slice_and_dice.go calls the finisher rolls for it; no log reading).
@@ -251,6 +260,7 @@ class classic_spell_rog_ruthlessness : public AuraScript
 class classic_spell_rog_slice_and_dice_ruthlessness : public SpellScript
 {
     static constexpr uint32 SPELL_ROGUE_RUTHLESSNESS = 14156;
+    static constexpr uint32 SPELL_ROGUE_RELENTLESS_STRIKES = 14179;
 
     bool Validate(SpellInfo const* /*spellInfo*/) override
     {
@@ -270,6 +280,10 @@ class classic_spell_rog_slice_and_dice_ruthlessness : public SpellScript
     void HandleAfterCast()
     {
         Unit* rogue = GetCaster();
+        if (AuraEffect const* relentless = rogue->GetAuraEffect(SPELL_ROGUE_RELENTLESS_STRIKES, EFFECT_0))
+            if (classic_spell_rog_relentless_strikes::Roll(relentless, GetSpell()))
+                classic_spell_rog_relentless_strikes::RestoreEnergy(rogue);
+
         AuraEffect const* talent = rogue->GetAuraEffect(SPELL_ROGUE_RUTHLESSNESS, EFFECT_0);
         if (!talent || !roll_chance(talent->GetAmountAsInt()))
             return;
