@@ -375,15 +375,13 @@ using namespace ClassicTalentsWarlockDruid;
 ######*/
 
 // 1454, 1455, 1456, 11687, 11688, 11689 - Life Tap (client: dummy effect, nothing happened)
-// Vanilla (VMaNGOS WarlockLifeTapScript): converts health into the same amount of mana. The health cost is the effect value plus 80% of
-// the warlock's shadow spell damage (VMaNGOS spell_template coefficient 0.8, reduced for ranks learned below level 20); the spell fails
-// when the warlock has no more health than that. 18182 Improved Life Tap: "Increases the amount of Mana awarded by your Life Tap spell
+// "Converts ${$m1+$SPI*1} Health into ${($m1+$SPI*1)*(1+$18182m1/100)} Mana for you. Spirit increases the amount converted." (1.60.1.71619)
+// Live logs agree (wowsims/forever EV-0349, rank 6): 575 health at 151 Spirit, 651 at 227, with 641 spell power. The spell fails when the
+// warlock has no more health than that (VMaNGOS WarlockLifeTapScript). 18182 Improved Life Tap: "Increases the amount of Mana awarded by your Life Tap spell
 // by $s1%". 403816 Metamorphosis (effect 3) adds its own %. 1225214 Demonic Energies (effect 1): "When you gain Mana from Life Tap, your
 // summoned demon gains $m2% of the Mana you gain."
 class classic_talent_warl_life_tap : public SpellScript
 {
-    static constexpr float LIFE_TAP_SPELL_POWER_COEFFICIENT = 0.8f;
-
     bool Validate(SpellInfo const* /*spellInfo*/) override
     {
         return ValidateSpellInfo({ SPELL_CWD_LIFE_TAP_ENERGIZE });
@@ -392,15 +390,8 @@ class classic_talent_warl_life_tap : public SpellScript
     int32 CalcHealthCost() const
     {
         Unit* caster = GetCaster();
-        SpellInfo const* spellInfo = GetSpellInfo();
-
-        float coefficient = LIFE_TAP_SPELL_POWER_COEFFICIENT;
-        // vanilla level penalty (Unit::SpellDamageBonusDone ClassicSpellLevelPenalty)
-        if (spellInfo->SpellLevel > 0 && spellInfo->SpellLevel < 20)
-            coefficient *= 1.0f - (20.0f - float(spellInfo->SpellLevel)) * 0.0375f;
-
         double cost = GetEffectInfo(EFFECT_0).CalcValue(caster);
-        cost += caster->SpellBaseDamageBonusDone(spellInfo->GetSchoolMask()) * coefficient;
+        cost += caster->GetStat(STAT_SPIRIT);
         return std::max(int32(cost), 0);
     }
 
