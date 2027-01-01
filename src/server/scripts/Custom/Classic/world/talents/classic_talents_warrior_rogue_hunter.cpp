@@ -814,9 +814,9 @@ class classic_spell_warr_shield_slam : public SpellScript
     }
 };
 
-// 23881, 23892, 23893, 23894 - Bloodthirst: "Instantly attack the target causing damage equal to $s2% of your attack power." The client spell
-// has a school damage effect with the rank's flat points (30 / 37 / 43 / 48, the TBC values: 27 damage a hit against armor, damage_parity
-// 144) and the percent of attack power in a dummy effect (45) that nothing read. The damage is the percent of attack power, with the damage
+// 23881, 23892, 23893, 23894 - Bloodthirst: "Instantly attack the target causing damage equal to $s2% of your Attack Power plus $s1 and
+// increasing your movement speed by $s3% for $d." (1.60.1.71619) The client spell has a school damage effect with the rank's flat points
+// (30 / 37 / 43 / 48) and the percent of attack power in a dummy effect (45) that nothing read. The damage is both together, with the damage
 // bonuses and the armor and crit of a melee special attack applied on top as for any school damage.
 class classic_spell_warr_bloodthirst : public SpellScript
 {
@@ -826,14 +826,14 @@ class classic_spell_warr_bloodthirst : public SpellScript
         return ValidateSpellEffect({ { spellInfo->Id, EFFECT_1 } });
     }
 
-    void CalculateDamage(SpellEffectInfo const& spellEffectInfo, Unit* /*victim*/, int32& damage, int32& flatMod, float& /*pctMod*/) const
+    void CalculateDamage(SpellEffectInfo const& spellEffectInfo, Unit* /*victim*/, int32& /*damage*/, int32& flatMod, float& /*pctMod*/) const
     {
         if (spellEffectInfo.EffectIndex != EFFECT_0)
             return;
 
         Unit* warrior = GetCaster();
         float const percent = float(GetSpellInfo()->GetEffect(EFFECT_1).CalcValue(warrior));
-        flatMod += int32(warrior->GetTotalAttackPowerValue(BASE_ATTACK) * percent / 100.0f) - damage;
+        flatMod += int32(warrior->GetTotalAttackPowerValue(BASE_ATTACK) * percent / 100.0f);
     }
 
     void Register() override
