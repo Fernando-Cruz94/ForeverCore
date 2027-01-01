@@ -2669,7 +2669,7 @@ namespace ClassicGoreDrinker
     }
 }
 
-// 2687 - Bloodrage, 18499 - Berserker Rage, 12328 - Death Wish, 23881, 23892, 23893, 23894 - Bloodthirst: Gore Drinker
+// 2687 - Bloodrage, 18499 - Berserker Rage, 12328 - Death Wish, 1329555 - Reckless Swings, 23881, 23892, 23893, 23894 - Bloodthirst: Gore Drinker
 class classic_spell_warr_gore_drinker : public SpellScript
 {
     bool Validate(SpellInfo const* /*spellInfo*/) override
