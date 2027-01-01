@@ -411,10 +411,11 @@ class classic_spell_rog_bleed_attack_power : public AuraScript
 
 // 2098, 6760, 6761, 6762, 8623, 8624, 11299, 11300, 31016 - Eviscerate: patch 1.12 made it grow with attack power. Ported from vMaNGOS
 // (GPL-2.0, scripts/spells/spell_rogue.cpp, RogueEviscerateScript), where attack power * combo points * 3 / 100 is added to the damage.
-// Forever's in-game tests read 4 / 100 a combo point instead (wowsims/forever, MIT, docs/evidence EV-0086, sim/rogue/eviscerate.go).
+// Live logs of Forever read 2.9 / 100 a combo point, raised by the same 11.3% as the base damage in the hotfix of 7 December 2026
+// (wowsims/forever, MIT, docs/evidence EV-0086, sim/rogue/eviscerate.go).
 class classic_spell_rog_eviscerate : public SpellScript
 {
-    static constexpr float EVISCERATE_AP_PER_COMBO_POINT = 0.04f * 1.11f;     // Eviscerate damage +11%, 7 Dec 2026 hotfixes
+    static constexpr float EVISCERATE_AP_PER_COMBO_POINT = 0.029f * 1.113f;
 
     void CalculateDamage(SpellEffectInfo const& /*spellEffectInfo*/, Unit* /*victim*/, int32& /*damage*/, int32& flatMod, float& /*pctMod*/) const
     {
