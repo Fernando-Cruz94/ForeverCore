@@ -400,8 +400,8 @@ class classic_spell_mage_counterspell : public SpellScript
 };
 
 // 400624 - Heating Up: "Non-periodic critical strikes with Fireball, Frostfire Bolt, Fire Blast, and Scorch reduce the cast time
-// of your next Pyroblast cast within 20 sec by 25%, stacking up to 3 times." Adds a stack of 400625 (talent amount = chance);
-// 400625 is used by the next Pyroblast (spell_proc: cast phase, requires its spell mod).
+// of your next Pyroblast cast within 20 sec by 25%, stacking up to 3 times. Fire Blast grants an additional stack every time it deals
+// damage." (1.60.1.71619) So a Fire Blast gives one stack, a critical one two. Adds stacks of 400625 (talent amount = chance); 400625 is used by the next Pyroblast (spell_proc: cast phase, requires its spell mod).
 class classic_spell_mage_heating_up : public AuraScript
 {
     bool Validate(SpellInfo const* /*spellInfo*/) override
@@ -409,15 +409,32 @@ class classic_spell_mage_heating_up : public AuraScript
         return ValidateSpellInfo({ SPELL_MAGE_HEATING_UP_BUFF });
     }
 
-    void HandleProc(AuraEffect const* aurEff, ProcEventInfo& /*eventInfo*/)
+    static bool IsFireBlast(SpellInfo const* spellInfo)
+    {
+        return spellInfo && spellInfo->SpellFamilyName == SPELLFAMILY_MAGE && (spellInfo->SpellFamilyFlags[0] & 0x2);
+    }
+
+    // the spell_proc row lets normal hits through for Fire Blast only
+    bool CheckProc(ProcEventInfo& eventInfo)
+    {
+        return (eventInfo.GetHitMask() & PROC_HIT_CRITICAL) || IsFireBlast(eventInfo.GetSpellInfo());
+    }
+
+    void HandleProc(AuraEffect const* aurEff, ProcEventInfo& eventInfo)
     {
         PreventDefaultAction();
-        if (roll_chance(aurEff->GetAmount()))
+
+        uint32 stacks = (eventInfo.GetHitMask() & PROC_HIT_CRITICAL) && roll_chance(aurEff->GetAmount()) ? 1 : 0;
+        if (IsFireBlast(eventInfo.GetSpellInfo()) && eventInfo.GetDamageInfo() && eventInfo.GetDamageInfo()->GetDamage() > 0)
+            ++stacks;
+
+        for (uint32 i = 0; i < stacks; ++i)
             GetTarget()->CastSpell(GetTarget(), SPELL_MAGE_HEATING_UP_BUFF, CastSpellExtraArgs(aurEff));
     }
 
     void Register() override
     {
+        DoCheckProc += AuraCheckProcFn(classic_spell_mage_heating_up::CheckProc);
         OnEffectProc += AuraEffectProcFn(classic_spell_mage_heating_up::HandleProc, EFFECT_0, SPELL_AURA_DUMMY);
     }
 };
