@@ -570,11 +570,16 @@ class classic_talent_warl_nightfall : public AuraScript
     }
 };
 
-// 18073 - Pyroclasm: "Gives your Rain of Fire, Hellfire and Soul Fire spells a $s1% chance to stun the target for 3 sec." Effect 0 is a dummy
-// with the chance, effect 1 triggers 18350 (a spell with only a dummy effect that nothing handled), so the stun 18093 was never cast.
+// 18073 - Pyroclasm: "Gives your Soul Fire spell a $s1% chance to Stun the target for $18093d, and your Rain of Fire and Hellfire spells a
+// $s1% chance over their duration to Stun targets they damage for $18093d." (1.60.1.71619) Effect 0 is a dummy with the chance, effect 1 triggers 18350 (a spell with only a dummy effect that nothing handled), so the stun 18093 was never cast.
 // Soul Fire and Hellfire share the warlock family flag 0x40, Rain of Fire is 0x20 (the spell_proc row disables effect 1).
+// Hellfire (15 sec, every sec) and Rain of Fire (8 sec, every 2 sec) roll on every tick, so each tick gets the chance that adds up to $s1%
+// for a target that stands in all of them. How live spreads the chance over the ticks is not known, equal ticks are our reading.
 class classic_talent_warl_pyroclasm : public AuraScript
 {
+    static constexpr float HELLFIRE_TICKS = 15.0f;
+    static constexpr float RAIN_OF_FIRE_TICKS = 4.0f;
+
     bool Validate(SpellInfo const* /*spellInfo*/) override
     {
         return ValidateSpellInfo({ SPELL_CWD_PYROCLASM_STUN });
@@ -591,7 +596,15 @@ class classic_talent_warl_pyroclasm : public AuraScript
     {
         PreventDefaultAction();
 
-        if (!roll_chance(float(aurEff->GetAmount())))
+        SpellInfo const* spellInfo = eventInfo.GetSpellInfo();
+        float ticks = 1.0f;
+        if (spellInfo->SpellFamilyFlags[0] & 0x20)
+            ticks = RAIN_OF_FIRE_TICKS;
+        else if (!(spellInfo->SpellFamilyFlags[1] & 0x80))  // Soul Fire
+            ticks = HELLFIRE_TICKS;
+
+        float const chance = std::clamp(float(aurEff->GetAmount()), 0.0f, 100.0f);
+        if (!roll_chance(100.0f * (1.0f - std::pow(1.0f - chance / 100.0f, 1.0f / ticks))))
             return;
 
         GetTarget()->CastSpell(eventInfo.GetActionTarget(), SPELL_CWD_PYROCLASM_STUN, CastSpellExtraArgs(TRIGGERED_FULL_MASK).SetTriggeringAura(aurEff));
