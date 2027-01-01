@@ -108,18 +108,35 @@ class classic_spell_rog_blade_flurry : public AuraScript
     Unit* _procTarget = nullptr;
 };
 
-// 14185 - Preparation: "When activated, this ability immediately finishes the cooldown on your Evasion, Sprint, Vanish, Cold Blood and
-// Premeditation abilities." The client spell is a dummy effect on the rogue; every rank of those abilities is reset.
+// 14185 - Preparation: "When activated, this ability immediately finishes the cooldown on your other Rogue abilities." (1.60.1.71619) The client
+// spell is a dummy effect on the rogue. Every running cooldown of a rogue family spell ends, Shank's too (live since the hotfix of 3 December
+// 2026). Not the racials and the item buff that carry the rogue family in the client data. A Cold Blood whose buff is still up is left alone,
+// as on live (wowsims/forever EV-0346): its cooldown has not started, ResetCooldowns skips it.
 class classic_spell_rog_preparation : public SpellScript
 {
+    static constexpr uint32 SPELL_ROGUE_PREPARATION = 14185;
+    static constexpr uint32 SPELL_RACIAL_SHADOWMELD = 20580;
+    static constexpr uint32 SPELL_RACIAL_EUREKA = 1259812;
+    static constexpr uint32 SPELL_ITEM_REVEALED_FLAW = 28815;
+
     void HandleDummy(SpellEffIndex /*effIndex*/)
     {
-        Unit* rogue = GetCaster();
-        // WoW Forever hotfix of 3 December 2026: Preparation also finishes Shank's cooldown (ranks 1329283 and 1329549).
-        // Seen in Everlake core 0e02f10d (GPL), with thanks.
-        for (uint32 spellId : { 5277u, 2983u, 8696u, 11305u, 1856u, 1857u, 14177u, 14183u, 1329283u, 1329549u })
-            if (rogue->GetSpellHistory()->HasCooldown(spellId))
-                rogue->GetSpellHistory()->ResetCooldown(spellId, true);
+        GetCaster()->GetSpellHistory()->ResetCooldowns([](SpellHistory::CooldownEntry const& cooldown)
+        {
+            switch (cooldown.SpellId)
+            {
+                case SPELL_ROGUE_PREPARATION:
+                case SPELL_RACIAL_SHADOWMELD:
+                case SPELL_RACIAL_EUREKA:
+                case SPELL_ITEM_REVEALED_FLAW:
+                    return false;
+                default:
+                    break;
+            }
+
+            SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(cooldown.SpellId, DIFFICULTY_NONE);
+            return spellInfo && spellInfo->SpellFamilyName == SPELLFAMILY_ROGUE;
+        }, true);
     }
 
     void Register() override
