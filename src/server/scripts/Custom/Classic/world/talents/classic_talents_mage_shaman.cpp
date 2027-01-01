@@ -480,8 +480,9 @@ class classic_spell_mage_cold_snap : public SpellScript
     }
 };
 
-// 400640 - Ice Lance: "Deals Frost damage to an enemy target, three times as much if the target is Frozen." The client spell is a damage
-// effect, a dummy effect with the 300 percent and a second dummy effect; nothing used the 300 percent, so a Frozen target took the base hit.
+// 400640 - Ice Lance: "Deals $s1 Frost damage to an enemy target. Deals $s2% increased damage to Frozen targets." (1.60.1.71619) $s2 is 300, so
+// a Frozen target takes four times the damage: live logs read 171.9 against 696.6 (wowsims/forever EV-0171). The client spell is a damage
+// effect and dummy effects, the first with the 300 percent; nothing used it, so a Frozen target took the base hit.
 // The damage is multiplied (before the critical roll) when the target is Frozen by Frost Nova or another root, or when a charge of Fingers
 // of Frost was on the mage as the cast began (classic_spell_mage_frozen_target spends the charge in OnCast, after BeforeCast).
 class classic_spell_mage_ice_lance : public SpellScript
@@ -500,7 +501,11 @@ class classic_spell_mage_ice_lance : public SpellScript
     {
         Unit* caster = GetCaster();
         if (_fingersOfFrost || GetHitUnit()->HasAuraState(AURA_STATE_FROZEN, GetSpellInfo(), caster))
-            SetHitDamage(CalculatePct(GetHitDamage(), GetEffectInfo(EFFECT_1).CalcValue(caster)));
+        {
+            int32 damage = GetHitDamage();
+            AddPct(damage, GetEffectInfo(EFFECT_1).CalcValue(caster));
+            SetHitDamage(damage);
+        }
 
         // client 70630: a Fingers of Frost empowered Ice Lance can apply Winter's Chill
         if (_fingersOfFrost)
