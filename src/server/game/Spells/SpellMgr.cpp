@@ -4813,6 +4813,14 @@ void SpellMgr::LoadSpellInfoCorrections()
         spellInfo->MaxAffectedTargets = 1;
     });
 
+    // Classic 1.60 (WoW Forever) Sap (every rank): "Only $?s1310728[${2}][${1}] $ltarget:targets; may be sapped at a time." The client data has the
+    // single target attribute for every other spell with such a limit but not for Sap, whose limit Quick Getaway raises (Unit::_AddAura)
+    ApplySpellFix({ 6770, 2070, 11297 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->AttributesEx5 |= SPELL_ATTR5_LIMIT_N;
+        spellInfo->MaxAffectedTargets = 1;
+    });
+
     // Nature's Bounty 27784 (Feralheart Raiment 4-piece, Wildheart Raiment): "Restores $o1 energy over $d", but its periodic energize names
     // mana (misc 0), which live players report as the bonus restoring mana in Cat Form. It restores energy.
     // Thanks to Codeofthelich (codeofthelich/ForeverCore e417a8d, from Everlake 4edc23d582).
