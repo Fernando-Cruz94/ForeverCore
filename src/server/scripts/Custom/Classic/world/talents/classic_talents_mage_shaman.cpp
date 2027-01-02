@@ -1380,10 +1380,13 @@ class classic_spell_sha_lightning_overload : public AuraScript
 // your next Lightning Bolt spell by 20%. Stacks up to 5 times. Lasts 30 sec." Effect 1 is the rate per minute (6 to 10 by rank): the
 // tooltip's chance is ${($mws*$s2/60)*100}%, the main hand's speed times the rate, for either hand's hits. It was taken as the chance itself,
 // 10% a hit at rank 5 where a 2.6 speed weapon has 43% on live. Windfury Totem's strike gives no stack (wowsims/forever, MIT, docs/evidence
-// EV-0009). Effect 2 is the stack count that shows "Maelstrom Ready!" (408501) when it is reached. With 1291078 Lightning Bolt hits can also add a stack (its amount =
-// chance). 408505 is used by the next Lightning Bolt, 408501 also by Chain Lightning, Healing Wave and Lesser Healing Wave (spell_proc, EV-0180).
+// EV-0009). Effect 2 is the stack count that shows "Maelstrom Ready!" (408501) when it is reached. Totem of the Maelstrom (1291078): "Your Lightning Bolt ability
+// can now also trigger the Maelstrom Weapon talent, but with a $s1% reduced chance": the rate less that share, on the bolt's own cast time,
+// an instant bolt on 1.5 sec, never on weapon speed (EV-0344: 7,455 stacks on 61,871 bolts). 408505 is used by the next Lightning Bolt, 408501 also by Chain Lightning, Healing Wave and Lesser Healing Wave (spell_proc, EV-0180).
 class classic_spell_sha_maelstrom_weapon : public AuraScript
 {
+    static constexpr uint32 INSTANT_BOLT_CAST_TIME = 1500;
+
     bool Validate(SpellInfo const* /*spellInfo*/) override
     {
         return ValidateSpellInfo({ SPELL_SHAMAN_MAELSTROM_WEAPON_BUFF, SPELL_SHAMAN_MAELSTROM_READY })
@@ -1414,7 +1417,12 @@ class classic_spell_sha_maelstrom_weapon : public AuraScript
         float chance = shaman->GetPPMProcChance(shaman->GetBaseAttackTime(BASE_ATTACK), float(GetAura()->GetEffect(EFFECT_1)->GetAmount()), GetSpellInfo());
         if (!(eventInfo.GetTypeMask() & PROC_FLAG_DEAL_MELEE_SWING) && !(eventInfo.GetTypeMask() & PROC_FLAG_DEAL_MELEE_ABILITY))
             if (AuraEffect const* lightningBolt = shaman->GetAuraEffect(SPELL_SHAMAN_LIGHTNING_BOLT_MAELSTROM, EFFECT_0))
-                chance = float(lightningBolt->GetAmount());
+            {
+                Spell const* bolt = eventInfo.GetProcSpell();
+                uint32 const castTime = bolt && bolt->GetCastTime() > 0 ? bolt->GetCastTime() : INSTANT_BOLT_CAST_TIME;
+                float const rate = CalculatePct(float(GetAura()->GetEffect(EFFECT_1)->GetAmount()), 100.0f - float(lightningBolt->GetAmount()));
+                chance = shaman->GetPPMProcChance(castTime, rate, GetSpellInfo());
+            }
 
         if (!roll_chance(chance))
             return;
