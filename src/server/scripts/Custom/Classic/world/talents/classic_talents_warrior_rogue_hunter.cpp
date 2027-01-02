@@ -1532,9 +1532,21 @@ class classic_spell_rog_offhand_poison : public SpellScript
 
 // Mutilate (70532): "Instantly attacks with both weapons ... Damage increased by $m4% against Poisoned targets." The cast spell (399956,
 // 1241582, 1241584, talent 1310707) holds the bonus as a dummy in effect 3 and triggers one strike per weapon; the strikes did the damage
-// without the bonus. Bound to the strikes, which read the bonus of their Mutilate. Poisoned: any poison effect on the target.
+// without the bonus. Bound to the strikes, which read the bonus of their Mutilate. Poisoned: any poison effect on the target at the cast; a
+// poison the strikes themselves put up raises neither (wowsims/forever, MIT, docs/evidence EV-0223), so classic_spell_rog_mutilate looks
+// once and hands the answer to both strikes.
 class classic_spell_rog_mutilate_strike : public SpellScript
 {
+public:
+    static bool IsPoisoned(Unit const* victim)
+    {
+        for (auto const& [spellId, application] : victim->GetAppliedAuras())
+            if (application->GetBase()->GetSpellInfo()->Dispel == DISPEL_POISON)
+                return true;
+        return false;
+    }
+
+private:
     static uint32 GetMutilateSpell(uint32 strikeId)
     {
         switch (strikeId)
@@ -1552,17 +1564,10 @@ class classic_spell_rog_mutilate_strike : public SpellScript
         return ValidateSpellEffect({ { GetMutilateSpell(spellInfo->Id), EFFECT_3 } });
     }
 
-    static bool IsPoisoned(Unit const* victim)
-    {
-        for (auto const& [spellId, application] : victim->GetAppliedAuras())
-            if (application->GetBase()->GetSpellInfo()->Dispel == DISPEL_POISON)
-                return true;
-        return false;
-    }
-
     void CalculateDamage(SpellEffectInfo const& /*spellEffectInfo*/, Unit* victim, int32& /*damage*/, int32& /*flatMod*/, float& pctMod) const
     {
-        if (!victim || !IsPoisoned(victim))
+        bool const* poisoned = std::any_cast<bool>(&GetSpell()->m_customArg);
+        if (!victim || !poisoned || !*poisoned)
             return;
 
         if (SpellInfo const* mutilate = sSpellMgr->GetSpellInfo(GetMutilateSpell(GetSpellInfo()->Id), DIFFICULTY_NONE))
@@ -1573,6 +1578,33 @@ class classic_spell_rog_mutilate_strike : public SpellScript
     {
         CalcDamage += SpellCalcDamageFn(classic_spell_rog_mutilate_strike::CalculateDamage);
     }
+};
+
+// 399956, 1241582, 1241584, 1310707 - Mutilate: both strikes go by the poisons on the target at the cast
+class classic_spell_rog_mutilate : public SpellScript
+{
+    void HandleStrike(SpellEffIndex effIndex)
+    {
+        PreventHitDefaultEffect(effIndex);
+        Unit* target = GetHitUnit();
+        if (!target)
+            return;
+
+        if (!_poisoned)
+            _poisoned = classic_spell_rog_mutilate_strike::IsPoisoned(target);
+
+        GetCaster()->CastSpell(target, GetEffectInfo().TriggerSpell, CastSpellExtraArgs(TRIGGERED_FULL_MASK)
+            .SetTriggeringSpell(GetSpell())
+            .SetCustomArg(*_poisoned));
+    }
+
+    void Register() override
+    {
+        OnEffectLaunchTarget += SpellEffectFn(classic_spell_rog_mutilate::HandleStrike, EFFECT_1, SPELL_EFFECT_TRIGGER_SPELL);
+        OnEffectLaunchTarget += SpellEffectFn(classic_spell_rog_mutilate::HandleStrike, EFFECT_2, SPELL_EFFECT_TRIGGER_SPELL);
+    }
+
+    Optional<bool> _poisoned;
 };
 
 // 14278 - Ghostly Strike (70532): "A strike that deals $s1% ($m4% if a Dagger is equipped in your Main Hand) weapon damage". Effect 0 is the
@@ -2777,6 +2809,7 @@ void AddSC_classic_talents_warrior_rogue_hunter()
     RegisterSpellScript(classic_spell_rog_offhand_poison);
     RegisterSpellAndAuraScriptPair(classic_spell_rog_redirect, classic_spell_rog_redirect_aura);
     RegisterSpellScript(classic_spell_rog_mutilate_strike);
+    RegisterSpellScript(classic_spell_rog_mutilate);
     RegisterSpellScriptWithArgs(classic_spell_rog_dagger_weapon_percent, "classic_spell_rog_ghostly_strike", EFFECT_0, EFFECT_3);
     RegisterSpellScriptWithArgs(classic_spell_rog_dagger_weapon_percent, "classic_spell_rog_hemorrhage", EFFECT_3, EFFECT_4);
 
