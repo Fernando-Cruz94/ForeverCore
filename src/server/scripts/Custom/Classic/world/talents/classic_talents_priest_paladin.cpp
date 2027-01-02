@@ -927,7 +927,8 @@ class classic_spell_pal_eye_for_an_eye : public AuraScript
 // 20177 - Reckoning (70532): "Gives you a $m1% chance after Blocking and a ${$m1*2.5}% chance after receiving a non-periodic critical strike
 // to gain an extra attack. Stores up to $1326084u extra attacks." The talent is a dummy aura, so nothing was gained. Behaviour from vMaNGOS
 // (GPL-2.0, Reckoning 20178 extra attacks kept until the next swing): a block or a critical hit taken adds a stack of 1326084 (its stack
-// limit is the store), the next melee swing of the paladin uses them all. The talent's client proc data has a 1.5 sec proc cooldown.
+// limit is the store), the next melee swing of the paladin uses them all. "Cannot occur from Blocks more than once every 1.5 sec": the client's
+// proc cooldown is for the blocks alone, a critical hit taken always has its chance, so the script keeps it instead of the aura.
 class classic_spell_pal_reckoning : public AuraScript
 {
     bool Validate(SpellInfo const* /*spellInfo*/) override
@@ -941,16 +942,20 @@ class classic_spell_pal_reckoning : public AuraScript
             return false;
 
         float chance = 0.0f;
-        if (eventInfo.GetHitMask() & PROC_HIT_BLOCK)
-            chance = float(aurEff->GetAmount());
-        else if (eventInfo.GetHitMask() & PROC_HIT_CRITICAL)
+        if (eventInfo.GetHitMask() & PROC_HIT_CRITICAL)
             chance = float(aurEff->GetAmount()) * 2.5f;
+        else if ((eventInfo.GetHitMask() & PROC_HIT_BLOCK) && GameTime::Now() >= _nextBlockProc)
+            chance = float(aurEff->GetAmount());
 
         return chance > 0.0f && roll_chance(chance);
     }
 
-    void HandleProc(AuraEffect const* aurEff, ProcEventInfo& /*eventInfo*/)
+    void HandleProc(AuraEffect const* aurEff, ProcEventInfo& eventInfo)
     {
+        GetAura()->ResetProcCooldown();
+        if (!(eventInfo.GetHitMask() & PROC_HIT_CRITICAL))
+            _nextBlockProc = GameTime::Now() + Milliseconds(GetSpellInfo()->ProcCooldown);
+
         Unit* paladin = GetTarget();
         if (Aura* stored = paladin->GetAura(SPELL_PAL_RECKONING_STORED, paladin->GetGUID()))
         {
@@ -968,6 +973,8 @@ class classic_spell_pal_reckoning : public AuraScript
         DoCheckEffectProc += AuraCheckEffectProcFn(classic_spell_pal_reckoning::CheckProc, EFFECT_0, SPELL_AURA_DUMMY);
         OnEffectProc += AuraEffectProcFn(classic_spell_pal_reckoning::HandleProc, EFFECT_0, SPELL_AURA_DUMMY);
     }
+
+    TimePoint _nextBlockProc = TimePoint::min();
 };
 
 // 1326084 - Reckoning (stored extra attacks): the next melee swing of the paladin, whatever its outcome, uses every stack as an extra attack.
