@@ -2006,7 +2006,7 @@ class classic_talent_dru_king_of_the_jungle : public SpellScript
     }
 };
 
-// 22568, 22827, 22828, 22829, 31018 - Ferocious Bite: "Finishing move that causes damage per combo point and converts each extra point of
+// 1328618, 22568, 22827, 22828, 22829, 31018 - Ferocious Bite: "Finishing move that causes damage per combo point and converts each extra point of
 // energy into ($f1+$AP/410) additional damage." The client spell has the damage effect (base points per combo point) and a dummy effect 1
 // holding the energy factor in percent (100 / 150 / 200 / 250 / 270); nothing read it, so the extra energy was never converted into damage
 // and stayed in the pool. Added to the damage effect before the damage bonuses: the energy left after the 35 energy cost times the factor,
