@@ -19,6 +19,7 @@
 
 #include "ScriptMgr.h"
 #include <algorithm>
+#include "ClassicHitPayout.h"
 #include "Player.h"
 #include "Random.h"
 #include "Spell.h"
@@ -83,8 +84,9 @@ class classic_spell_rog_blade_flurry : public AuraScript
             return;
 
         // WoW Forever: the copy is the damage the first target took, with that target's armor taken out and the second target's put in,
-        // and lands about 10% below it for no reason the logs show; it takes no other modifiers again and procs nothing (wowsims/forever,
-        // MIT, docs/evidence EV-0233: 0.897 over 969 target pairs, both directions).
+        // and loses what the first target's level takes off; it takes no other modifiers again and procs nothing (wowsims/forever, MIT,
+        // docs/evidence EV-0355: on raid creatures the whole hit at level 60, 0.913 at 63). In a dungeon that loss starts from the dungeon's
+        // own level, which is not known for each of them: there it is the average of 969 target pairs, 0.897 (EV-0233).
         Unit* rogue = GetTarget();
         SpellInfo const* strike = sSpellMgr->GetSpellInfo(SPELL_ROGUE_BLADE_FLURRY_STRIKE, DIFFICULTY_NONE);
         if (strike && _procTarget->IsAlive())
@@ -92,7 +94,9 @@ class classic_spell_rog_blade_flurry : public AuraScript
             SpellNonMeleeDamage copy(rogue, _procTarget, strike, GetAura()->GetSpellVisual(), SPELL_SCHOOL_MASK_NORMAL, GetAura()->GetCastId());
             float const firstArmor = GetArmorShare(rogue, damageInfo->GetVictim(), damageInfo->GetSpellInfo(), damageInfo->GetAttackType());
             float const secondArmor = GetArmorShare(rogue, _procTarget, damageInfo->GetSpellInfo(), damageInfo->GetAttackType());
-            copy.damage = std::max(uint32(damageInfo->GetDamage() / firstArmor * secondArmor * 0.897f), 1u);
+            Map const* map = rogue->GetMap();
+            float const levelShare = map->IsNonRaidDungeon() ? 0.897f : GetClassicHitPayoutShare(damageInfo->GetVictim());
+            copy.damage = std::max(uint32(damageInfo->GetDamage() / firstArmor * secondArmor * levelShare), 1u);
             rogue->DealSpellDamage(&copy, false);
             rogue->SendSpellNonMeleeDamageLog(&copy);
         }

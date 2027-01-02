@@ -20,6 +20,7 @@
 // so the scripts read aurEff->GetAmount() and never hardcode rank values. Tooltip formulas quoted below are the raw client Spell.db2 ones.
 
 #include "ScriptMgr.h"
+#include "ClassicHitPayout.h"
 #include "GameTime.h"
 #include "Log.h"
 #include "ObjectAccessor.h"
@@ -1092,7 +1093,7 @@ private:
         if (AuraEffect const* bane = havoc->GetAuraEffect(SPELL_CWD_BANE_OF_HAVOC, EFFECT_0, GetTarget()->GetGUID()))
             pct = bane->GetAmountAsInt();
 
-        int32 const damage = CalculatePct(int32(eventInfo.GetDamageInfo()->GetDamage()), pct);
+        int32 const damage = CalculatePct(int32(eventInfo.GetDamageInfo()->GetDamage()), pct) * GetClassicHitPayoutShare(eventInfo.GetActionTarget());
         if (damage <= 0)
             return;
 
