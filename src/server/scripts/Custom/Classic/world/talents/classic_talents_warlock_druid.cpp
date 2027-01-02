@@ -2262,7 +2262,7 @@ class classic_spell_dru_frenzied_regeneration : public AuraScript
 // Forever attack power shares of feral abilities whose client rows state none, measured in game (wowsims/forever, MIT, docs/evidence
 // EV-0031, EV-0033, EV-0034, EV-0036; the sim's spell data overrides): Rake 1822, 1823, 1824, 9904 take 6.5% of attack power on the hit
 // and on every tick, Swipe 779, 780, 769, 9754, 9908 3% on each target hit, Pounce Bleed 9007, 9824, 9826 2.5% on every tick. The hit
-// part is added before the damage bonuses; the tick part is fixed when the bleed is applied.
+// part is added before the damage bonuses.
 // Also registered for warrior abilities (Rend, Thunder Clap, Revenge) whose attack power share the client rows leave out.
 class classic_spell_dru_feral_attack_power_hit : public SpellScript
 {
@@ -2284,6 +2284,8 @@ private:
     float _coefficient;
 };
 
+// Every tick takes the attack power of its moment, not the one at the cast: Rake 334 of 337 ticks, Rend 1,159 of 1,176 (wowsims/forever, MIT,
+// docs/evidence EV-0032, EV-0203). The share is kept apart in the amount, so a tick swaps it and keeps the fraction.
 class classic_spell_dru_feral_attack_power_tick : public AuraScript
 {
 public:
@@ -2293,16 +2295,31 @@ private:
     void CalcAmount(AuraEffect const* /*aurEff*/, SpellEffectValue& amount, bool& canBeRecalculated)
     {
         canBeRecalculated = false;
-        if (Unit* druid = GetCaster())
-            amount += druid->GetTotalAttackPowerValue(BASE_ATTACK) * _coefficient;
+        _share = 0.0;
+        if (Unit* caster = GetCaster())
+            _share = caster->GetTotalAttackPowerValue(BASE_ATTACK) * _coefficient;
+        amount += _share;
+    }
+
+    void HandleTickUpdate(AuraEffect* aurEff)
+    {
+        Unit* caster = GetCaster();
+        if (!caster)
+            return;
+
+        SpellEffectValue const share = caster->GetTotalAttackPowerValue(BASE_ATTACK) * _coefficient;
+        aurEff->SetAmount(aurEff->GetAmount() - _share + share);
+        _share = share;
     }
 
     void Register() override
     {
         DoEffectCalcAmount += AuraEffectCalcAmountFn(classic_spell_dru_feral_attack_power_tick::CalcAmount, EFFECT_ALL, SPELL_AURA_PERIODIC_DAMAGE);
+        OnEffectUpdatePeriodic += AuraEffectUpdatePeriodicFn(classic_spell_dru_feral_attack_power_tick::HandleTickUpdate, EFFECT_ALL, SPELL_AURA_PERIODIC_DAMAGE);
     }
 
     float _coefficient;
+    SpellEffectValue _share = 0.0;
 };
 
 // 5229 - Enrage: "reduces base armor by 27% in Bear Form and 16% in Dire Bear Form". Effect 3 is a dummy; Player::UpdateArmor takes the
