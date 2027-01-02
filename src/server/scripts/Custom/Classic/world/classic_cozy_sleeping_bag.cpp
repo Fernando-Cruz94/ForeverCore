@@ -15,12 +15,14 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Cozy Sleeping Bag 211527 (Unroll Bag 429961), as in a capture of the live realm (client 1.60.1.71619):
-//   - while its owner stands still on the bag they cast Well-Rested Tracking Aura 429960 (a stack of Well-Rested every minute, and
+// Cozy Sleeping Bag 211527 (Unroll Bag 429961), as in captures of the live realm (client 1.60.1.71619):
+//   - while a player stands still on the bag they cast Well-Rested Tracking Aura 429960 (a stack of Well-Rested every minute, and
 //     its visual) and Resting 1331671 on themselves, and lie down;
 //   - moving takes both auras off. Stopping again on the bag puts them back, without having to leave it first;
 //   - leaving the bag takes both off. Well-Rested itself stays;
-//   - the owner is in a resting state from entering the bag until leaving it.
+//   - the player is in a resting state from entering the bag until leaving it.
+// This is for the owner and their group: on live a full party rested on one bag, each player with their own minutes. Players outside
+// the group get nothing (INFERRED, the captures have none on a bag).
 // The bag's 1.5 yards are measured to the middle of the player: on live a player standing 1.55 yards away does not rest. The area
 // trigger's own search adds the player's combat reach (another 1.5 yards), so the distance is checked here.
 // The area trigger, the bag creature's flags and the script names are in World 2027_01_21_09.
@@ -29,6 +31,7 @@
 #include "AreaTrigger.h"
 #include "AreaTriggerAI.h"
 #include "DB2Stores.h"
+#include "ObjectAccessor.h"
 #include "Player.h"
 #include "RestMgr.h"
 #include "SpellScript.h"
@@ -50,65 +53,83 @@ struct classic_at_cozy_sleeping_bag : AreaTriggerAI
     {
         Unit* caster = at->GetCaster();
         Player* owner = caster ? caster->ToPlayer() : nullptr;
-        if (!owner)
-            return;
 
-        if (!at->GetInsideUnits().contains(owner->GetGUID()) || owner->GetExactDist(at) > CozySleepingBagRadius)
+        // copies: leaving the bag and casting can change both lists
+        GuidUnorderedSet const resting = _resting;
+        for (ObjectGuid const& guid : resting)
         {
-            LeaveBag(owner);
-            return;
+            Player* player = ObjectAccessor::GetPlayer(*at, guid);
+            if (!player)
+                _resting.erase(guid);
+            else if (!CanRest(player, owner))
+                LeaveBag(player);
         }
 
-        if (!_ownerOnBag)
-        {
-            _ownerOnBag = true;
-            owner->GetRestMgr().SetInnTrigger(InnAreaTrigger{ .IsDBC = false });
-            owner->GetRestMgr().SetRestFlag(REST_FLAG_IN_TAVERN);
-        }
-
-        if (owner->HasAura(SPELL_WELL_RESTED_TRACKING_AURA))
-            return;
-
-        // the tracking aura ends on movement, damage, mounting and combat: Resting ends with it
-        owner->RemoveAurasDueToSpell(SPELL_COZY_BAG_RESTING);
-
-        // the core stands a player up on a direct hit only: a miss or periodic damage would leave them lying in combat
-        if (owner->IsInCombat() && owner->GetStandState() == UNIT_STAND_STATE_SLEEP)
-            owner->SetStandState(UNIT_STAND_STATE_STAND);
-
-        if (!owner->IsAlive() || owner->isMoving() || owner->IsInCombat() || owner->IsMounted())
-            return;
-
-        owner->CastSpell(owner, SPELL_WELL_RESTED_TRACKING_AURA, true);
-        owner->CastSpell(owner, SPELL_COZY_BAG_RESTING, true);
-        owner->SetStandState(UNIT_STAND_STATE_SLEEP);
+        GuidUnorderedSet const inside = at->GetInsideUnits();
+        for (ObjectGuid const& guid : inside)
+            if (Player* player = ObjectAccessor::GetPlayer(*at, guid))
+                if (CanRest(player, owner))
+                    Rest(player);
     }
 
     // also called when the bag expires
     void OnUnitExit(Unit* unit, AreaTriggerExitReason /*reason*/) override
     {
-        if (unit->GetGUID() == at->GetCasterGuid())
-            if (Player* owner = unit->ToPlayer())
-                LeaveBag(owner);
+        if (Player* player = unit->ToPlayer())
+            LeaveBag(player);
     }
 
 private:
-    void LeaveBag(Player* owner)
+    bool CanRest(Player const* player, Player const* owner) const
     {
-        if (!_ownerOnBag)
-            return;
-
-        _ownerOnBag = false;
-        owner->GetRestMgr().SetInnTrigger(std::nullopt);
-        owner->GetRestMgr().RemoveRestFlag(REST_FLAG_IN_TAVERN);
-        owner->RemoveAurasDueToSpell(SPELL_WELL_RESTED_TRACKING_AURA);
-        owner->RemoveAurasDueToSpell(SPELL_COZY_BAG_RESTING);
-
-        if (owner->GetStandState() == UNIT_STAND_STATE_SLEEP)
-            owner->SetStandState(UNIT_STAND_STATE_STAND);
+        return owner && (player == owner || player->IsInSameRaidWith(owner))
+            && at->GetInsideUnits().contains(player->GetGUID()) && player->GetExactDist(at) <= CozySleepingBagRadius;
     }
 
-    bool _ownerOnBag = false;
+    void Rest(Player* player)
+    {
+        _resting.insert(player->GetGUID());
+
+        // checked every time: leaving another bag that overlaps this one takes the flag off
+        if (!player->GetRestMgr().HasRestFlag(REST_FLAG_IN_TAVERN))
+        {
+            player->GetRestMgr().SetInnTrigger(InnAreaTrigger{ .IsDBC = false });
+            player->GetRestMgr().SetRestFlag(REST_FLAG_IN_TAVERN);
+        }
+
+        if (player->HasAura(SPELL_WELL_RESTED_TRACKING_AURA))
+            return;
+
+        // the tracking aura ends on movement, damage, mounting and combat: Resting ends with it
+        player->RemoveAurasDueToSpell(SPELL_COZY_BAG_RESTING);
+
+        // the core stands a player up on a direct hit only: a miss or periodic damage would leave them lying in combat
+        if (player->IsInCombat() && player->GetStandState() == UNIT_STAND_STATE_SLEEP)
+            player->SetStandState(UNIT_STAND_STATE_STAND);
+
+        if (!player->IsAlive() || player->isMoving() || player->IsInCombat() || player->IsMounted())
+            return;
+
+        player->CastSpell(player, SPELL_WELL_RESTED_TRACKING_AURA, true);
+        player->CastSpell(player, SPELL_COZY_BAG_RESTING, true);
+        player->SetStandState(UNIT_STAND_STATE_SLEEP);
+    }
+
+    void LeaveBag(Player* player)
+    {
+        if (!_resting.erase(player->GetGUID()))
+            return;
+
+        player->GetRestMgr().SetInnTrigger(std::nullopt);
+        player->GetRestMgr().RemoveRestFlag(REST_FLAG_IN_TAVERN);
+        player->RemoveAurasDueToSpell(SPELL_WELL_RESTED_TRACKING_AURA);
+        player->RemoveAurasDueToSpell(SPELL_COZY_BAG_RESTING);
+
+        if (player->GetStandState() == UNIT_STAND_STATE_SLEEP)
+            player->SetStandState(UNIT_STAND_STATE_STAND);
+    }
+
+    GuidUnorderedSet _resting;
 };
 
 // 429961 - Unroll Bag
