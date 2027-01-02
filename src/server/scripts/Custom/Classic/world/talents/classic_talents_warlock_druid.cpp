@@ -516,17 +516,24 @@ class classic_talent_warl_improved_shadow_bolt : public AuraScript
 
 // 980, 1014, 6217, 11711, 11712, 11713 - Curse of Agony: the damage per tick ramps up in three stages of four ticks, half, full and one and a
 // half of the listed tick (the total over the 12 ticks stays the listed damage). Behaviour from vMaNGOS (GPL-2.0), Aura::HandlePeriodicDamage:
-// fdamage += (-1 + (tick - 1) / 4) * (base / 2). The tick amount itself still comes from the client spell data.
+// fdamage += (-1 + (tick - 1) / 4) * (base / 2). The tick amount itself still comes from the client spell data. The stages follow the time since
+// it landed, a third of the duration each, and a tick on a third's end takes the lower stage: Wrack's extra ticks do not hurry them
+// (wowsims/forever, MIT, docs/evidence EV-0085: 1,938 of 1,938 ticks, counting by tick number misses 174).
 class classic_spell_warl_curse_of_agony : public AuraScript
 {
-    static constexpr uint32 TICKS_PER_STAGE = 4;
-
     void CalculateDamage(AuraEffect const* aurEff, Unit const* /*victim*/, int32& /*damage*/, int32& /*flatMod*/, float& pctMod) const
     {
-        // GetTickNumber is already counted for the tick being calculated (first tick = 1)
-        uint32 const tick = std::max<uint32>(aurEff->GetTickNumber(), 1);
-        uint32 const stage = (tick - 1) / TICKS_PER_STAGE;
-        pctMod *= 0.5f + 0.5f * float(std::min<uint32>(stage, 2));
+        int32 const third = GetMaxDuration() / 3;
+        int32 const period = aurEff->GetPeriod();
+        int32 stage = 0;
+        if (third > 0 && period > 0)
+        {
+            // the update that brings a tick runs a little past it
+            int32 const elapsed = GetMaxDuration() - GetDuration();
+            int32 const tickTime = elapsed - elapsed % period;
+            stage = std::clamp((tickTime - 1) / third, 0, 2);
+        }
+        pctMod *= 0.5f + 0.5f * float(stage);
     }
 
     void Register() override
