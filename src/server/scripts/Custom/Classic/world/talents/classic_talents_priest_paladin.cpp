@@ -19,6 +19,7 @@
 // no server side behaviour; the scripts below implement the Forever tooltips with the helper spells found in the 1.60 data.
 // Talent rank values come from the trait curves, so every amount is read from the talent aura effect, never hardcoded.
 
+#include "ClassicManaCost.h"
 #include "ScriptMgr.h"
 #include "CellImpl.h"
 #include "Containers.h"
@@ -40,25 +41,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-
-namespace
-{
-// Base mana cost of a spell (flat cost plus the percentage of base mana), before cost modifiers
-int32 GetClassicBaseManaCost(SpellInfo const* spellInfo, Unit const* caster)
-{
-    for (SpellPowerEntry const* power : spellInfo->PowerCosts)
-    {
-        if (!power || power->PowerType != POWER_MANA)
-            continue;
-
-        int32 cost = power->ManaCost;
-        if (power->PowerCostPct > 0.0f)
-            cost += int32(CalculatePct(float(caster->GetCreateMana()), power->PowerCostPct));
-        return cost;
-    }
-    return 0;
-}
-}
 
 /*######
 ## Priest
