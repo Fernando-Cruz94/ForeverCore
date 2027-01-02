@@ -22,6 +22,7 @@
 #include "ScriptMgr.h"
 #include "AreaTrigger.h"
 #include "CellImpl.h"
+#include "ClassicManaCost.h"
 #include "ClassicRage.h"
 #include "ClassicVanillaAoe.h"
 #include "Creature.h"
@@ -620,21 +621,21 @@ class classic_spell_mage_magic_absorption : public AuraScript
     }
 };
 
-// 29074 - Master of the Elements: "Your Fire and Frost spell criticals will refund a percent of their base mana cost." The client spell is a
-// dummy aura whose amount (10) is the percent; nothing handled it. The mana the critical spell cost is given back by percent (spell_proc:
-// Fire and Frost, direct damage, critical hit).
+// 29074 - Master of Elements: "Your Fire and Frost critical strikes will refund $s1% of their base mana cost." The client spell is a dummy
+// aura whose amount is the percent; nothing handled it. The share is of the spell's base cost, whatever the cast took, so a critical strike
+// under Clearcasting gives it too (wowsims/forever, MIT, sim/mage/talents_fire.go). spell_proc: Fire and Frost, direct damage, critical hit.
 class classic_spell_mage_master_of_elements : public AuraScript
 {
     bool CheckProc(ProcEventInfo& eventInfo)
     {
         Spell const* spell = eventInfo.GetProcSpell();
-        return spell && spell->GetPowerTypeCostAmount(POWER_MANA).value_or(0) > 0;
+        return spell && GetClassicBaseManaCost(spell->GetSpellInfo(), GetTarget()) > 0;
     }
 
     void HandleProc(AuraEffect const* aurEff, ProcEventInfo& eventInfo)
     {
         PreventDefaultAction();
-        int32 const cost = eventInfo.GetProcSpell()->GetPowerTypeCostAmount(POWER_MANA).value_or(0);
+        int32 const cost = GetClassicBaseManaCost(eventInfo.GetProcSpell()->GetSpellInfo(), GetTarget());
         GetTarget()->EnergizeBySpell(GetTarget(), GetSpellInfo(), CalculatePct(cost, aurEff->GetAmount()), POWER_MANA);
     }
 
