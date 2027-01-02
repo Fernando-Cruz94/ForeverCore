@@ -223,6 +223,10 @@ class classic_spell_pri_prayer_of_mending : public SpellScript
         SpellEffectInfo const& healEffect = GetEffectInfo();
         int32 heal = healEffect.CalcValueAsInt(caster)
             + int32(caster->SpellBaseHealingBonusDone(GetSpellInfo()->GetSchoolMask()) * healEffect.BonusCoefficient);
+        // Spiritual Healing names the cast spell and not the heal 1313381, which only Twin Disciplines does; on live the heal takes both
+        // (wowsims/forever, MIT, docs/evidence EV-0242)
+        if (Player* modOwner = caster->GetSpellModOwner())
+            modOwner->ApplySpellMod(GetSpellInfo(), SpellModOp::HealingAndDamage, heal);
         int32 charges = GetSpellInfo()->GetEffect(EFFECT_1).CalcValueAsInt(caster);
 
         CastClassicPrayerOfMendingAura(caster, target, GetClassicPrayerOfMendingRank(GetSpellInfo()->Id)->Aura, heal, charges);
