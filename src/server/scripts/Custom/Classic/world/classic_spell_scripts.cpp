@@ -21,6 +21,7 @@
 #include "AreaTrigger.h"
 #include "CellImpl.h"
 #include "ClassicEngineering.h"
+#include "ClassicHitPayout.h"
 #include "ClassicLegacyPerks.h"
 #include "ClassicVanillaAoe.h"
 #include "Creature.h"
@@ -1492,7 +1493,8 @@ class classic_spell_pal_seal_of_fury_damage : public SpellScript
             if (Aura const* seal = paladin->GetAura(sealId))
             {
                 // effect 1 is a plain value (Effect 0), not an aura effect
-                int32 absorb = CalculatePct(GetHitDamage(), seal->GetSpellInfo()->GetEffect(EFFECT_1).CalcValue(paladin));
+                int32 absorb = CalculatePct(GetHitDamage(), seal->GetSpellInfo()->GetEffect(EFFECT_1).CalcValue(paladin))
+                    * GetClassicHitPayoutShare(GetHitUnit());
                 if (absorb > 0)
                     paladin->CastSpell(paladin, SPELL_LIGHTS_FURY, CastSpellExtraArgs(TRIGGERED_FULL_MASK).AddSpellBP0(absorb));
                 break;

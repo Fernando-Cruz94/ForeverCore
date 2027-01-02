@@ -21,6 +21,7 @@
 
 #include "ScriptMgr.h"
 #include "CellImpl.h"
+#include "ClassicHitPayout.h"
 #include "Containers.h"
 #include "Creature.h"
 #include "CreatureAI.h"
@@ -674,7 +675,7 @@ class classic_spell_warr_sweeping_strikes : public AuraScript
         if (Unit::IsDamageReducedByArmor(SPELL_SCHOOL_MASK_NORMAL, spellInfo))
             damage *= float(PROBE_DAMAGE) / std::max(Unit::CalcArmorReducedDamage(warrior, damageInfo->GetVictim(), PROBE_DAMAGE, spellInfo, damageInfo->GetAttackType()), 1u);
 
-        args.AddSpellBP0(int32(damage));
+        args.AddSpellBP0(int32(damage * GetClassicHitPayoutShare(damageInfo->GetVictim())));
         warrior->CastSpell(other, SPELL_WARRIOR_SWEEPING_STRIKES_STRIKE, args);
     }
 
@@ -1916,7 +1917,7 @@ class classic_spell_hun_lacerating_strikes : public AuraScript
             return;
 
         int32 ticks = std::max(1, bleed->GetMaxDuration() / int32(bleed->GetEffect(EFFECT_0).ApplyAuraPeriod));
-        int32 total = CalculatePct(int32(eventInfo.GetDamageInfo()->GetDamage()), talent->GetAmount());
+        int32 total = CalculatePct(int32(eventInfo.GetDamageInfo()->GetDamage()), talent->GetAmount()) * GetClassicHitPayoutShare(eventInfo.GetActionTarget());
         GetTarget()->CastSpell(eventInfo.GetActionTarget(), SPELL_HUNTER_LACERATING_STRIKES_BLEED, CastSpellExtraArgs(talent)
             .AddSpellBP0(std::max(1, total / ticks)));
     }

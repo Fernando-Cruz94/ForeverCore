@@ -22,6 +22,7 @@
 #include "ScriptMgr.h"
 #include "AreaTrigger.h"
 #include "CellImpl.h"
+#include "ClassicHitPayout.h"
 #include "ClassicManaCost.h"
 #include "ClassicRage.h"
 #include "ClassicVanillaAoe.h"
@@ -179,7 +180,8 @@ class classic_spell_mage_ignite : public AuraScript
         int32 const period = std::max<int32>(1, dot->GetEffect(EFFECT_0).ApplyAuraPeriod);
         int32 const totalTicks = std::max<int32>(1, dot->GetMaxDuration() / period);
 
-        SpellEffectValue amount = CalculatePct(SpellEffectValue(eventInfo.GetDamageInfo()->GetDamage()), aurEff->GetAmount());
+        SpellEffectValue amount = CalculatePct(SpellEffectValue(eventInfo.GetDamageInfo()->GetDamage()), aurEff->GetAmount())
+            * GetClassicHitPayoutShare(target);
         if (AuraEffect const* existing = target->GetAuraEffect(SPELL_MAGE_IGNITE_DOT, EFFECT_0, mage->GetGUID()))
             amount += existing->GetAmount() * existing->GetRemainingTicks();
 
