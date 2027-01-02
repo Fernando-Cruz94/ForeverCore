@@ -2348,7 +2348,8 @@ class classic_spell_dru_faerie_fire_threat : public SpellScript
 
 // 16864 - Omen of Clarity: its row also rolls on damage-free hits (Faerie Fire 23 of 365, Bash 2 of 22; Aura::CalcProcChance), but never on
 // Growl (0 of 150), and the 15 October 2026 development notes take Faerie Fire cast in Cat, Bear or Dire Bear Form off it (wowsims/forever,
-// MIT, docs/evidence EV-0020, sim/druid/omen_of_clarity.go).
+// MIT, docs/evidence EV-0020, sim/druid/omen_of_clarity.go). Helpful spells roll on their cast time too, once a target, in combat only: out of
+// combat Wild Growth gained it on 0 of 17 casts, in combat on 58 of 174 (EV-0020).
 class classic_spell_dru_omen_of_clarity : public AuraScript
 {
     bool CheckProc(ProcEventInfo& eventInfo)
@@ -2356,6 +2357,9 @@ class classic_spell_dru_omen_of_clarity : public AuraScript
         SpellInfo const* spellInfo = eventInfo.GetSpellInfo();
         if (!spellInfo)
             return true;
+
+        if (eventInfo.GetTypeMask() & PROC_FLAG_DEAL_HELPFUL_SPELL && !GetTarget()->IsInCombat())
+            return false;
 
         switch (spellInfo->Id)
         {
