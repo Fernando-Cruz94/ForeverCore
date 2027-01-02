@@ -1851,10 +1851,24 @@ static int32 GetClassicTalentRank(Player const* player, uint32 spellId)
 // mana. VMaNGOS casts the energize 20272 on the paladin with the mana cost of the spell as the amount; the chance is effect 0 (20% a rank,
 // from the node when the rank curve is missing) and the share effect 2: 70% since the WoW Forever hotfix of 15 Dec 2026 ("Percentage of base
 // mana cost refunded by this talent increased to 70% (was 50%)", rank curve 129557); the whole cost was refunded before.
-// The cost of the heal is read from the cast; the Holy Shock heals are triggered with no cost of their own and give nothing here.
+// The cost is the spell's base cost, whatever the cast took; the Holy Shock heals have none of their own and take the one of the Holy Shock
+// rank that cast them (wowsims/forever, MIT, sim/paladin/talents_holy.go: every heal the talent names refunds from its BaseCost).
 class classic_spell_pal_illumination : public AuraScript
 {
     static constexpr uint32 SPELL_PALADIN_ILLUMINATION_ENERGIZE = 20272;
+
+    static int32 GetBaseCost(Spell const* heal, Unit const* paladin)
+    {
+        SpellInfo const* spellInfo = heal->GetSpellInfo();
+        switch (spellInfo->Id)
+        {
+            case 25914: spellInfo = sSpellMgr->GetSpellInfo(20473, DIFFICULTY_NONE); break; // Holy Shock (Rank 2)
+            case 25913: spellInfo = sSpellMgr->GetSpellInfo(20929, DIFFICULTY_NONE); break; // Holy Shock (Rank 3)
+            case 25903: spellInfo = sSpellMgr->GetSpellInfo(20930, DIFFICULTY_NONE); break; // Holy Shock (Rank 4)
+            default: break;
+        }
+        return spellInfo ? GetClassicBaseManaCost(spellInfo, paladin) : 0;
+    }
 
     bool Validate(SpellInfo const* /*spellInfo*/) override
     {
@@ -1865,7 +1879,7 @@ class classic_spell_pal_illumination : public AuraScript
     {
         Spell const* spell = eventInfo.GetProcSpell();
         Player const* paladin = GetTarget()->ToPlayer();
-        if (!spell || !paladin || spell->GetPowerTypeCostAmount(POWER_MANA).value_or(0) <= 0)
+        if (!spell || !paladin || GetBaseCost(spell, paladin) <= 0)
             return false;
 
         AuraEffect const* chance = GetEffect(EFFECT_0);
@@ -1877,7 +1891,7 @@ class classic_spell_pal_illumination : public AuraScript
     {
         PreventDefaultAction();
         AuraEffect const* share = GetEffect(EFFECT_2);
-        int32 const refund = CalculatePct(*eventInfo.GetProcSpell()->GetPowerTypeCostAmount(POWER_MANA),
+        int32 const refund = CalculatePct(GetBaseCost(eventInfo.GetProcSpell(), GetTarget()),
             share && share->GetAmountAsInt() > 0 ? share->GetAmountAsInt() : 70);
         if (refund <= 0)
             return;
