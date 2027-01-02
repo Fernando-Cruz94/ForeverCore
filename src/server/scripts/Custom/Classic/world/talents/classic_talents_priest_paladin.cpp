@@ -1612,8 +1612,9 @@ class classic_spell_pal_seal_of_command_hit : public SpellScript
 // Shieldsworn (1328544, Forever talent): "Holy Strike now strikes with your shield, triggering your active Holy Shield and Shield
 // Specialization talents without consuming their charges or triggering their cooldowns, and allowing you to Block spells for
 // $1328551d." (its cooldown part is a spell modifier in the client data). With a shield on, a Holy Strike that lands deals the
-// Holy Shield damage of the active Holy Shield as a block would, gives the Shield Specialization mana at its chance, and puts up
-// the spell block 1328551 (SPELL_AURA_ALLOW_BLOCKING_SPELLS). The charges and the proc cooldowns are left alone.
+// Holy Shield damage of the active Holy Shield as a block would and gives the Shield Specialization mana at its chance; every Holy Strike,
+// avoided or not, puts up the spell block 1328551 (SPELL_AURA_ALLOW_BLOCKING_SPELLS): 46 of 46 avoided strikes, with the mana on 0 of 31 and
+// the damage on 0 of 12 (wowsims/forever, MIT, docs/evidence EV-0022). The charges and the proc cooldowns are left alone.
 class classic_spell_pal_holy_strike : public SpellScript
 {
     static constexpr uint32 SPELL_PAL_SHIELDSWORN           = 1328544;
@@ -1637,15 +1638,20 @@ class classic_spell_pal_holy_strike : public SpellScript
             float(spellEffectInfo.CalcValue(caster)), pctMod);
     }
 
+    static bool StrikesWithShield(Player const* paladin)
+    {
+        if (!paladin || !paladin->HasAura(SPELL_PAL_SHIELDSWORN))
+            return false;
+
+        Item const* offhand = paladin->GetUseableItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_OFFHAND);
+        return offhand && !offhand->IsBroken() && offhand->GetTemplate()->GetInventoryType() == INVTYPE_SHIELD;
+    }
+
     void HandleShieldsworn(SpellEffIndex /*effIndex*/)
     {
         Player* paladin = Object::ToPlayer(GetCaster());
         Unit* target = GetHitUnit();
-        if (!paladin || !target || !paladin->HasAura(SPELL_PAL_SHIELDSWORN))
-            return;
-
-        Item const* offhand = paladin->GetUseableItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_OFFHAND);
-        if (!offhand || offhand->IsBroken() || offhand->GetTemplate()->GetInventoryType() != INVTYPE_SHIELD)
+        if (!target || !StrikesWithShield(paladin))
             return;
 
         // the strike is a spell of its own, 456544, with no base points: the amount is the active Holy Shield rank's block damage. Unlike the
@@ -1666,14 +1672,20 @@ class classic_spell_pal_holy_strike : public SpellScript
             if (AuraEffect const* chance = shieldSpec->GetEffect(EFFECT_1))
                 if (roll_chance(chance->GetAmount()))
                     paladin->CastSpell(paladin, SPELL_PAL_SHIELD_SPEC_MANA, CastSpellExtraArgs(chance));
+    }
 
-        paladin->CastSpell(paladin, SPELL_PAL_SHIELDSWORN_SPELL_BLOCK, CastSpellExtraArgs(TRIGGERED_FULL_MASK).SetTriggeringSpell(GetSpell()));
+    void HandleSpellBlock()
+    {
+        Player* paladin = Object::ToPlayer(GetCaster());
+        if (StrikesWithShield(paladin))
+            paladin->CastSpell(paladin, SPELL_PAL_SHIELDSWORN_SPELL_BLOCK, CastSpellExtraArgs(TRIGGERED_FULL_MASK).SetTriggeringSpell(GetSpell()));
     }
 
     void Register() override
     {
         CalcDamage += SpellCalcDamageFn(classic_spell_pal_holy_strike::HandleCalcDamage);
         OnEffectHitTarget += SpellEffectFn(classic_spell_pal_holy_strike::HandleShieldsworn, EFFECT_1, SPELL_EFFECT_WEAPON_PERCENT_DAMAGE);
+        AfterCast += SpellCastFn(classic_spell_pal_holy_strike::HandleSpellBlock);
     }
 };
 
