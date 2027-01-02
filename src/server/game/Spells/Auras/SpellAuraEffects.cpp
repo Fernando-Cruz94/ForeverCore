@@ -958,12 +958,17 @@ void AuraEffect::ChangePeriodKeepingExpiry(int32 period)
     if (!m_isPeriodic || period <= 0 || _period <= 0 || period == _period)
         return;
 
-    _periodicTimer = int32(int64(_periodicTimer) * period / _period);
-    _period = period;
     _tickAdjust = 0;
 
     if (GetBase()->IsPermanent())
+    {
+        _periodicTimer = int32(int64(_periodicTimer) * period / _period);
+        _period = period;
         return;
+    }
+
+    _period = period;
+    _periodicTimer = (GetBase()->GetMaxDuration() - GetBase()->GetDuration()) % period;
 
     // the ticks still to come: the whole new periods that fit before the aura expires, the first one after the time already run
     int32 const remaining = GetBase()->GetDuration();

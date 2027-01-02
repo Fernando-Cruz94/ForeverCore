@@ -664,7 +664,8 @@ class classic_talent_warl_soul_siphon : public AuraScript
 // 1316697 - Wrack: "Tears the target apart from within for $d, inflicting $s1 Shadow damage every $t sec. While channeling, your Siphon
 // Life, Corruption, and Bane of Agony effects on the target deal their periodic damage $s2% faster." (since the 1.60.1.70888 hotfixes;
 // effect 2 is a dummy aura). While the channel runs, the warlock's running Corruption, Siphon Life and Bane of Agony on the target tick
-// every period / (1 + $s2%), keeping their expiry, so they gain ticks; their normal period comes back when the channel ends. An effect
+// every period / (1 + $s2%), keeping their expiry, so they gain ticks; their normal period comes back when the channel ends. The normal
+// ticks stay where they are, counted from when the effect landed: the channel only adds the half points between them (EV-0085). An effect
 // cast during the channel ends it, so it never starts sped up. Measured the same way by wowsims/forever (MIT), sim/warlock/wrack.go.
 class classic_spell_warl_wrack : public AuraScript
 {
