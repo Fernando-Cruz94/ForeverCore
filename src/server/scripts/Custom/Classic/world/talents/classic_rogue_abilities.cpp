@@ -577,8 +577,10 @@ class classic_spell_rog_death_mark : public AuraScript
         if (!(damageInfo->GetSchoolMask() & SPELL_SCHOOL_MASK_NORMAL) || damageInfo->GetDamage() + damageInfo->GetAbsorb() == 0)
             return false;
 
+        // Nor are the hits of a shaman's Windfury Totem (8516, 10608, 10610): of 28 live marks with such a hit, 18 pay exactly the amount
+        // without it and none the amount with it (EV-0192)
         SpellInfo const* spellInfo = damageInfo->GetSpellInfo();
-        if (spellInfo && spellInfo->Id == GetId())
+        if (spellInfo && (spellInfo->Id == GetId() || spellInfo->Id == 8516 || spellInfo->Id == 10608 || spellInfo->Id == 10610))
             return false;
 
         float rate = STORED_PER_COMBO_POINT * _comboPoints * CoupDeGrace(rogue);
