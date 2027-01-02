@@ -1768,8 +1768,13 @@ class classic_spell_pal_judgement_of_fury : public SpellScript
 // rank's Consecration damage (1280345-1280349) at the consecrated spot, hitting the enemies standing in it.
 // Forever.VanillaAoE = 1: each tick does the vanilla damage instead (ClassicVanillaAoe.h): effect 0 for 0, effect 1 (the one with
 // the spell power) for the vanilla tick, on every enemy in it.
+// WoW Forever marks "the first 4 enemies" in it with the hidden debuff 1280353, which carries Consecrated Ground's bonus: on live it lands
+// with the cast and drops 0.6 sec after the last tick (wowsims/forever, MIT, docs/evidence EV-0015). Cast here with the Consecration and
+// before every tick, for the time to the next tick and that 0.6 sec. An enemy who leaves so frees its place (INFERRED).
 class classic_spell_pal_consecration : public AuraScript
 {
+    static constexpr uint32 SPELL_CONSECRATION_MARK = 1280353;
+
     static uint32 TickSpell(uint32 spellId)
     {
         return ClassicVanillaAoe::ConsecrationTickSpell(spellId);
@@ -1777,18 +1782,26 @@ class classic_spell_pal_consecration : public AuraScript
 
     bool Validate(SpellInfo const* spellInfo) override
     {
-        return TickSpell(spellInfo->Id) && ValidateSpellInfo({ TickSpell(spellInfo->Id) });
+        return TickSpell(spellInfo->Id) && ValidateSpellInfo({ TickSpell(spellInfo->Id), SPELL_CONSECRATION_MARK });
     }
 
-    void HandleApply(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    void Mark(AuraEffect const* aurEff, int32 untilNextTick)
+    {
+        GetUnitOwner()->CastSpell(_center, SPELL_CONSECRATION_MARK, CastSpellExtraArgs(aurEff)
+            .AddSpellMod(SPELLVALUE_DURATION, untilNextTick + sSpellMgr->AssertSpellInfo(SPELL_CONSECRATION_MARK, DIFFICULTY_NONE)->GetDuration()));
+    }
+
+    void HandleApply(AuraEffect const* aurEff, AuraEffectHandleModes /*mode*/)
     {
         _center = GetUnitOwner()->GetPosition();
+        Mark(aurEff, aurEff->GetPeriod());
     }
 
     void HandleTick(AuraEffect const* aurEff)
     {
         PreventDefaultAction();
         Unit* paladin = GetUnitOwner();
+        Mark(aurEff, aurEff->GetRemainingTicks() ? aurEff->GetPeriod() : 0);
         CastSpellExtraArgs args(aurEff);
         if (sWorld->getBoolConfig(CONFIG_FOREVER_VANILLA_AOE))
         {
@@ -1815,25 +1828,45 @@ class classic_spell_pal_consecration : public AuraScript
 // keeps vanilla (effect 1 is the vanilla tick on every enemy, effect 0 is 0).
 class classic_spell_pal_consecration_tick : public SpellScript
 {
-    static constexpr uint32 FULL_HIT_TARGETS = 4;
+    static constexpr uint32 SPELL_CONSECRATION_MARK = 1280353;
 
     void HandleFullHit(SpellEffIndex effIndex)
     {
         if (sWorld->getBoolConfig(CONFIG_FOREVER_VANILLA_AOE))
             return;
 
-        if (_fullHits < FULL_HIT_TARGETS)
-            ++_fullHits;
-        else
+        // the school damage effect adds its damage at launch: prevented at the hit, the damage was already in
+        if (!GetHitUnit()->HasAura(SPELL_CONSECRATION_MARK, GetCaster()->GetGUID()))
             PreventHitDefaultEffect(effIndex);
     }
 
     void Register() override
     {
-        OnEffectHitTarget += SpellEffectFn(classic_spell_pal_consecration_tick::HandleFullHit, EFFECT_1, SPELL_EFFECT_ANY);
+        OnEffectLaunchTarget += SpellEffectFn(classic_spell_pal_consecration_tick::HandleFullHit, EFFECT_1, SPELL_EFFECT_SCHOOL_DAMAGE);
+    }
+};
+
+// 1280353 - Consecration (the mark): on the first 4 enemies; one who has it keeps his place.
+class classic_spell_pal_consecration_mark : public SpellScript
+{
+    static constexpr size_t MARKED_ENEMIES = 4;
+
+    void FilterTargets(std::list<WorldObject*>& targets)
+    {
+        if (targets.size() <= MARKED_ENEMIES)
+            return;
+
+        ObjectGuid const paladin = GetCaster()->GetGUID();
+        uint32 const mark = GetSpellInfo()->Id;
+        auto const marked = [&](WorldObject* target) { return target->IsUnit() && target->ToUnit()->HasAura(mark, paladin); };
+        targets.sort([&](WorldObject* left, WorldObject* right) { return marked(left) && !marked(right); });
+        targets.resize(MARKED_ENEMIES);
     }
 
-    uint32 _fullHits = 0;
+    void Register() override
+    {
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(classic_spell_pal_consecration_mark::FilterTargets, EFFECT_ALL, TARGET_UNIT_DEST_AREA_ENEMY);
+    }
 };
 
 // 15286 - Vampiric Embrace (vanilla, VMaNGOS UnitAuraProcHandler): a debuff on the enemy. Shadow damage the priest deals to it
@@ -4341,6 +4374,7 @@ void AddSC_classic_spell_scripts()
     RegisterSpellScript(classic_spell_item_natures_bounty);
     RegisterSpellScript(classic_spell_pal_consecration);
     RegisterSpellScript(classic_spell_pal_consecration_tick);
+    RegisterSpellScript(classic_spell_pal_consecration_mark);
     RegisterSpellScript(classic_spell_pal_seal_of_fury);
     RegisterSpellScript(classic_spell_pal_seal_of_fury_damage);
     RegisterSpellScript(classic_spell_pal_unsealed_wrath);
