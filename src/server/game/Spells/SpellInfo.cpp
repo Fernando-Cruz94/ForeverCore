@@ -5227,6 +5227,10 @@ bool _isPositiveEffectImpl(SpellInfo const* spellInfo, SpellEffectInfo const& ef
                 if (!_isPositiveTarget(effect) && bp > 0)
                     return false;
                 break;
+            case SPELL_AURA_MOD_SCHOOL_MASK_DAMAGE_FROM_CASTER: // Classic 1.60: Fire Vulnerability 22959, Shadow Weaving 15258, Shadow Vulnerability 17794
+                if (!_isPositiveTarget(effect) && bp >= 0)
+                    return false;
+                break;
             case SPELL_AURA_MOD_HEALTH_REGEN_PERCENT:   // check targets and basepoints (target enemy and negative bp -> negative)
                 if (!_isPositiveTarget(effect) && bp < 0)
                     return false;
