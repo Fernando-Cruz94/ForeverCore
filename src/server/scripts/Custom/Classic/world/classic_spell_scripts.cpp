@@ -1250,8 +1250,9 @@ class classic_spell_legacy_boss_celebration_buff : public AuraScript
 // 16609 Warchief's Blessing, 460939 Might of Stormwind, 22888 Rallying Cry of the Dragonslayer. WoW Forever hotfix of 9 December 2026:
 // "now affect players in all capital cities (Orgrimmar, Undercity, Thunder Bluff, Stormwind, Ironforge, and Darnassus)" and "Warchief's
 // Blessing and Might of Stormwind no longer affect players in Durotar, The Barrens, Elwynn Forest, Westfall, or Redridge Mountains".
-// The client spells hit every ally of the caster within 50000 yards (the whole continent). Now a cast from inside a capital buffs the
-// caster's allies in the capitals of its own continent and, through the other continent's map thread, those in the capitals there; a
+// The client spells hit every ally of the caster within 50000 yards (the whole continent), but the core's area search stops at
+// SIZE_OF_GRIDS (533 yards), so it never leaves the caster's own city. Now a cast from inside a capital buffs the caster's allies in
+// the capitals of its own continent and, through the other continent's map thread, those in the capitals there; a
 // cast from anywhere else (the heralds at the Crossroads and Razor Hill, the Stormwind Criers in Goldshire, Lakeshire, Sentinel Hill)
 // buffs nobody.
 class classic_spell_capital_world_buff : public SpellScript
@@ -1283,13 +1284,39 @@ class classic_spell_capital_world_buff : public SpellScript
         targets.remove_if([](WorldObject const* target) { return !target->IsPlayer() || !IsCapitalZone(target->GetZoneId()); });
     }
 
-    void BuffOtherContinent()
+    void RememberHit()
+    {
+        if (Unit const* target = GetHitUnit())
+            _hitTargets.insert(target->GetGUID());
+    }
+
+    static bool IsAllyInCapital(FactionTemplateEntry const* casterFaction, Player const* player)
+    {
+        if (!player->IsAlive() || !IsCapitalZone(player->GetZoneId()))
+            return false;
+
+        FactionTemplateEntry const* playerFaction = player->GetFactionTemplateEntry();
+        return playerFaction && casterFaction->IsFriendlyTo(playerFaction);
+    }
+
+    void BuffCapitals()
     {
         // only the announcer's cast (Thrall, Mattingly, Saurfang, Afrasiabi...), not the Rallying Call traps (179557, 179560) that
         // recast it on everyone walking by while they stand
-        WorldObject const* caster = GetCaster();
+        Unit* caster = GetCaster();
         if (!caster->IsCreature() || !IsCapitalZone(caster->GetZoneId()))
             return;
+
+        FactionTemplateEntry const* casterFaction = caster->GetFactionTemplateEntry();
+        if (!casterFaction)
+            return;
+
+        // own continent: everyone the area search did not reach (Ironforge from Stormwind, Thunder Bluff from Orgrimmar)
+        caster->GetMap()->DoOnPlayers([&](Player* player)
+        {
+            if (!_hitTargets.contains(player->GetGUID()) && IsAllyInCapital(casterFaction, player))
+                caster->AddAura(GetSpellInfo()->Id, player);
+        });
 
         uint32 otherMapId;
         switch (caster->GetMapId())
@@ -1300,8 +1327,7 @@ class classic_spell_capital_world_buff : public SpellScript
         }
 
         Map* otherMap = sMapMgr->FindMap(otherMapId, 0);
-        FactionTemplateEntry const* casterFaction = caster->GetFactionTemplateEntry();
-        if (!otherMap || !casterFaction)
+        if (!otherMap)
             return;
 
         // runs on the other map's own thread (Map::DelayedUpdate)
@@ -1309,12 +1335,8 @@ class classic_spell_capital_world_buff : public SpellScript
         {
             map->DoOnPlayers([&](Player* player)
             {
-                if (!player->IsAlive() || !IsCapitalZone(player->GetZoneId()))
-                    return;
-                FactionTemplateEntry const* playerFaction = player->GetFactionTemplateEntry();
-                if (!playerFaction || !casterFaction->IsFriendlyTo(playerFaction))
-                    return;
-                player->AddAura(spellId, player);
+                if (IsAllyInCapital(casterFaction, player))
+                    player->AddAura(spellId, player);
             });
         });
     }
@@ -1322,8 +1344,11 @@ class classic_spell_capital_world_buff : public SpellScript
     void Register() override
     {
         OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(classic_spell_capital_world_buff::FilterTargets, EFFECT_ALL, TARGET_UNIT_SRC_AREA_ALLY);
-        AfterCast += SpellCastFn(classic_spell_capital_world_buff::BuffOtherContinent);
+        AfterHit += SpellHitFn(classic_spell_capital_world_buff::RememberHit);
+        AfterCast += SpellCastFn(classic_spell_capital_world_buff::BuffCapitals);
     }
+
+    GuidUnorderedSet _hitTargets;
 };
 
 // 1225469 - Dedicated Study (Legacy, Professions tree 1187), a castable spell: "Increases your skill by 1 in your lowest tradeskill among
