@@ -1067,7 +1067,7 @@ class classic_spell_mage_missile_barrage : public AuraScript
     {
         switch (spellInfo->Id)
         {
-            case 1326080: case 1326081: case 1326082:   // Arcane Wrath
+            case 1326079: case 1326080: case 1326081: case 1326082: // Arcane Wrath
             case 401502: case 1237312: case 1237313:    // Frostfire Bolt
                 return true;
             default:
