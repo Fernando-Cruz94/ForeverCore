@@ -787,7 +787,8 @@ class classic_spell_warr_improved_berserker_rage : public AuraScript
 
 // 23922, 23923, 23924, 23925 - Shield Slam: "Slam the target with your shield, causing damage plus your shield block value and dispelling
 // 1 magic effect. Has a 50% chance of dispelling" (VMaNGOS: the school damage adds the shield block value, the dispel only works half of
-// the time). The client spell has the flat damage only and always dispels.
+// the time). The client spell has the flat damage only and always dispels. WoW Forever adds the block value twice (wowsims/forever, MIT,
+// docs/evidence EV-0004: rank 1, two warriors, block values 27 to 48, no hit of 205 above that ceiling).
 class classic_spell_warr_shield_slam : public SpellScript
 {
     bool Validate(SpellInfo const* spellInfo) override
@@ -804,7 +805,7 @@ class classic_spell_warr_shield_slam : public SpellScript
 
     void HandleDamage(SpellEffIndex /*effIndex*/)
     {
-        SetEffectValue(GetEffectValue() + int32(GetCaster()->GetClassicShieldBlockValue()));
+        SetEffectValue(GetEffectValue() + 2 * int32(GetCaster()->GetClassicShieldBlockValue()));
     }
 
     void Register() override
